@@ -1,0 +1,1685 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>C++スロット</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: cabinet (marquee → LED dot panel → 3 reels / 5 lines → STOP buttons → meters → quiz panel → SPIN) + side column (how to read the dots, flow, roles, stats, history, weak words). Single look: lacquered oxblood + brass; the dot panel is the star. */
+:root{
+  --wall:#160a0d; --wall-2:#2a1016;
+  --cab:#6e1322; --cab-deep:#36070f;
+  --brass:#d6a74a; --brass-hi:#f7dd95; --brass-lo:#8a6322;
+  --ivory:#f8f1e2; --ivory-shade:#d9ccb2; --ink:#23160f;
+  --lcd-bg:#1a1107; --lcd-fg:#ffb347; --lcd-dim:#9a6a2e;
+  --ok:#3fc07f; --ng:#ff5a5f; --gold:#ffd24a; --seven:#d3141d; --replay:#1f5fbf;
+  --dot-red:#ff3a2e; --dot-blue:#3fa9ff; --at:#ffb52e;
+  --text:#f4e9df; --muted:#c4a9ab; --panel:#22111a; --line:rgba(247,221,149,.22);
+  --f-display:"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif;
+  --f-lcd:"DotGothic16","Osaka-Mono",ui-monospace,monospace;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --cell:clamp(44px,calc((100dvh - 600px) / 3),70px);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.stopwait{cursor:pointer;-webkit-user-select:none;user-select:none}
+body.stopwait button:disabled{pointer-events:none}
+body.blackout .cabinet::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:.96;z-index:4}
+body.blackout .dotframe{z-index:5}
+body.freezing .cabinet{filter:brightness(.55) saturate(.6);transition:filter 1.2s}
+body{
+  margin:0;background:radial-gradient(1200px 600px at 30% -10%,var(--wall-2),transparent 70%),var(--wall);
+  color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-block:20px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100%;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--brass-hi);outline-offset:2px}
+
+.top{max-width:1060px;margin:0 auto 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--f-display);font-size:clamp(22px,4vw,30px);letter-spacing:.02em;line-height:1.1;color:var(--brass-hi);text-shadow:0 2px 0 var(--brass-lo),0 0 18px rgba(255,190,80,.25)}
+.brand small{display:block;font-family:var(--f-lcd);font-size:12px;letter-spacing:.3em;color:var(--muted);text-shadow:none}
+.top .spacer{flex:1}
+.coins{display:flex;align-items:center;gap:8px;background:#0e0608;border:2px solid var(--brass);border-radius:999px;padding:4px 14px 4px 6px}
+.coin-ico{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--brass-hi),var(--brass) 55%,var(--brass-lo));box-shadow:inset 0 0 0 2px rgba(0,0,0,.2)}
+.coins b{font-family:var(--f-lcd);font-size:22px;color:var(--gold);font-variant-numeric:tabular-nums;min-width:4ch;text-align:right}
+.icon-btn{background:transparent;border:2px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--text);font-size:14px}
+.icon-btn:hover{border-color:var(--brass)}
+.mode-chip{font-family:var(--f-lcd);font-size:12px;letter-spacing:.1em;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
+
+.app{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:minmax(0,540px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:999px){.app{grid-template-columns:minmax(0,1fr)}.cabinet{max-width:540px;margin:0 auto;width:100%}}
+
+/* ---- Cabinet ---- */
+.cabinet{position:relative;background:linear-gradient(180deg,var(--cab) 0%,var(--cab-deep) 100%);border:3px solid var(--brass);border-radius:24px;padding:14px 14px 18px;box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),inset 0 2px 0 9px rgba(247,221,149,.08),0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;transition:box-shadow .4s,border-color .4s,background .4s}
+.cabinet.st-at{border-color:var(--at);box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),0 0 0 3px rgba(255,181,46,.4),0 0 60px rgba(255,170,40,.5)}
+.cabinet.st-zone{border-color:#9fd0ff;box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),0 0 0 3px rgba(159,208,255,.45),0 0 70px rgba(120,180,255,.55);background:linear-gradient(180deg,#1b2b5c 0%,#0a0f26 100%)}
+.marquee{display:flex;justify-content:space-between;padding:0 6px}
+.marquee i{width:10px;height:10px;border-radius:50%;background:#5a3a1a;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.marquee i.on{background:var(--gold);box-shadow:0 0 10px var(--gold),0 0 2px #fff inset}
+.marquee.party i.on{background:hsl(var(--h,0) 95% 62%);box-shadow:0 0 12px hsl(var(--h,0) 95% 62%)}
+
+.dotframe{position:relative;background:#050202;border:3px solid #000;border-radius:10px;padding:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 0 0 2px var(--brass-lo)}
+#dot{display:block;width:100%;max-width:calc(20dvh * 64 / 24);margin:0 auto;aspect-ratio:64/24;height:auto}
+.cab-l,.cab-r{display:contents}
+
+
+.window{position:relative;background:#0b0406;border:3px solid var(--brass);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;box-shadow:inset 0 0 0 3px #000}
+.reel{position:relative;height:calc(var(--cell)*3);overflow:hidden;background:var(--ivory);border-radius:6px}
+.reel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 26%,rgba(0,0,0,0) 74%,rgba(0,0,0,.5))}
+.strip{will-change:transform}
+.strip.blur{filter:blur(1.4px)}
+.cell{height:var(--cell);display:grid;place-items:center;font-size:calc(var(--cell)*.56);line-height:1;user-select:none;border-bottom:1px solid rgba(0,0,0,.05)}
+.cell.hit{animation:hit .42s ease-in-out infinite alternate}
+@keyframes hit{from{background:var(--ivory)}to{background:#ffe27a}}
+.s-seven{font-family:var(--f-display);color:var(--seven);font-size:calc(var(--cell)*.74);text-shadow:2px 2px 0 #6b0006,-1px -1px 0 #fff}
+.s-bar{font-family:var(--f-display);font-size:calc(var(--cell)*.24);color:var(--ivory);background:var(--ink);padding:.28em .55em;border-radius:4px;letter-spacing:.06em;box-shadow:0 0 0 2px var(--ivory),0 0 0 4px var(--ink)}
+.s-replay{font-family:var(--f-display);font-size:calc(var(--cell)*.16);color:#fff;background:var(--replay);padding:.45em .5em;border-radius:5px;letter-spacing:.04em;box-shadow:0 2px 0 #0d2f66}
+.lines{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);pointer-events:none;overflow:visible}
+.lines line{stroke:rgba(255,51,68,.28);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.lines line.mid{stroke:rgba(255,51,68,.75);stroke-width:2}
+
+.stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 13px}
+.stopb{justify-self:center;width:min(100%,96px);aspect-ratio:2/1;max-width:100%;border:0;border-radius:999px;font-family:var(--f-display);font-size:15px;letter-spacing:.1em;color:#5a1a1a;background:radial-gradient(ellipse at 50% 30%,#6a4a4a,#3a2222);box-shadow:0 5px 0 #1a0a0a,inset 0 2px 0 rgba(255,255,255,.15);transition:transform .05s,box-shadow .05s,background .2s}
+.stopb.on{color:#fff;background:radial-gradient(ellipse at 50% 30%,#ff8a8a,#e0202c 60%,#9a0f18);box-shadow:0 5px 0 #5c0810,0 0 16px rgba(255,60,70,.7),inset 0 2px 0 rgba(255,255,255,.45);animation:pulse 1s ease-in-out infinite alternate}
+.stopb.on:active{transform:translateY(4px);box-shadow:0 1px 0 #5c0810}
+.stopb:disabled{cursor:default}
+@keyframes pulse{to{box-shadow:0 5px 0 #5c0810,0 0 26px rgba(255,60,70,.95),inset 0 2px 0 rgba(255,255,255,.45)}}
+
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.meter{background:#140709;border:1px solid var(--line);border-radius:10px;padding:4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
+.meter span{font-size:11px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.meter b{font-family:var(--f-lcd);font-size:19px;color:var(--lcd-fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter.hot b{color:var(--gold);text-shadow:0 0 10px var(--gold)}
+
+.quiz{position:relative;background:var(--lcd-bg);border:3px solid #050302;border-radius:12px;padding:10px 14px 12px;font-family:var(--f-lcd);color:var(--lcd-fg);text-align:center;overflow:hidden}
+.quiz::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px)}
+.qtag{position:absolute;left:10px;top:6px;font-size:12px;letter-spacing:.1em;color:var(--lcd-dim)}
+.qtag.lv2{color:#ffd24a}.qtag.lv3{color:#ff6b6b;text-shadow:0 0 8px #ff3344}
+.qspeak{position:absolute;right:8px;top:5px;z-index:2;background:transparent;border:1px solid var(--lcd-dim);color:var(--lcd-fg);border-radius:6px;padding:1px 8px;font-family:var(--f-lcd);font-size:12px;display:flex;align-items:center;gap:4px}
+.qspeak svg{width:14px;height:14px}
+.prompt{font-size:clamp(24px,6.5vw,38px);line-height:1.15;letter-spacing:.03em;word-break:break-word;text-shadow:0 0 12px rgba(255,170,60,.55);margin-top:16px;min-height:1.15em}
+.prompt.ja{font-size:clamp(20px,5vw,30px)}
+.prompt.roll{filter:blur(.6px);opacity:.75}
+.sub{font-size:13px;color:var(--lcd-dim);margin-top:2px;min-height:1.6em}
+.sub .ok{color:#7dffb0}.sub .ng{color:#ff8a8d}.sub .hot{color:#ffd24a}
+.timer{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,179,71,.12)}
+.timer i{display:block;height:100%;width:100%;background:var(--lcd-fg);transform-origin:left;transform:scaleX(0)}
+.timer i.low{background:var(--ng)}
+.slotmsg{font-family:var(--f-lcd);color:var(--muted);font-size:13px;text-align:center;margin:0;min-height:1.6em}
+.slotmsg .hot{color:var(--gold)}
+
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:380px){.choices{grid-template-columns:minmax(0,1fr)}}
+.choice{position:relative;min-height:54px;text-align:left;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--ivory);color:var(--ink);border:0;border-radius:10px;box-shadow:0 4px 0 var(--ivory-shade),0 6px 10px rgba(0,0,0,.35);font-weight:700;font-size:16px;line-height:1.3;transition:transform .06s,box-shadow .06s,opacity .2s}
+.choice:not(:disabled):hover{background:#fff}
+.choice:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 var(--ivory-shade)}
+.choice:disabled{cursor:default}
+.choice .k{flex:none;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:var(--ivory);font-family:var(--f-lcd);font-size:13px}
+.choice .t{min-width:0;word-break:break-word}
+.choice.idle{opacity:.35}
+.choice.correct{background:var(--ok);color:#06210f;box-shadow:0 4px 0 #1d7a4b,0 0 18px rgba(63,192,127,.6)}
+.choice.wrong{background:var(--ng);color:#2a0507;box-shadow:0 4px 0 #a32a2e}
+.choice.dim{opacity:.4}
+
+.spin{position:relative;width:100%;padding:12px 16px;border:0;border-radius:16px;font-family:var(--f-display);font-size:26px;letter-spacing:.12em;color:#3a1d00;background:linear-gradient(180deg,var(--brass-hi),var(--brass) 55%,var(--brass-lo));box-shadow:0 6px 0 #5a3c10,0 10px 20px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.6);transition:transform .06s,box-shadow .06s,filter .2s}
+.spin small{display:block;font-family:var(--f-lcd);font-size:12px;letter-spacing:.2em;color:#5a3c10}
+.spin:not(:disabled):active{transform:translateY(5px);box-shadow:0 1px 0 #5a3c10,inset 0 2px 0 rgba(255,255,255,.6)}
+.spin:disabled{filter:grayscale(.7) brightness(.6);cursor:default}
+.spin.refill{background:linear-gradient(180deg,#bfe9ff,#5fb2e6 55%,#2a6b98);color:#04223a;box-shadow:0 6px 0 #173c57,0 10px 20px rgba(0,0,0,.5)}
+.spin.refill small{color:#0c3352}
+
+.banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5}
+.banner div{font-family:var(--f-display);text-align:center;font-size:clamp(36px,10vw,62px);line-height:1.05;color:var(--gold);-webkit-text-stroke:2px #7a3b00;text-shadow:0 0 30px #ffb000,0 6px 0 #7a3b00;animation:zoom .6s cubic-bezier(.2,1.6,.4,1) both;padding:0 8px}
+.banner div.zone{color:#e6f3ff;-webkit-text-stroke:2px #1d4a9a;text-shadow:0 0 30px #6fb6ff,0 6px 0 #12306a}
+.banner div.plain{color:#fff;-webkit-text-stroke:0;font-size:clamp(26px,7vw,42px);text-shadow:0 0 16px #000,0 3px 0 #000}
+.banner small{display:block;font-size:.36em;margin-top:.35em;color:#fff;-webkit-text-stroke:0;text-shadow:0 2px 0 #000,0 0 10px #000}
+@keyframes zoom{from{transform:scale(2.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+.cabinet.flash{animation:flash .12s 6 alternate}
+@keyframes flash{to{filter:brightness(1.6) saturate(1.4)}}
+
+/* ---- Side panels ---- */
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 10px;font-family:var(--f-display);font-weight:400;font-size:15px;letter-spacing:.08em;color:var(--brass-hi)}
+.dotkey{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.dotkey li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.dotkey li b{color:var(--text)}
+.sw{display:inline-grid;grid-template-columns:repeat(5,6px);gap:2px;padding:4px;background:#050202;border-radius:4px}
+.sw i{width:6px;height:6px;border-radius:50%;background:#3b0f0d}
+.sw.red i.on{background:var(--dot-red);box-shadow:0 0 4px var(--dot-red)}
+.sw.blue i{background:#0c1c3d}.sw.blue i.on{background:var(--dot-blue);box-shadow:0 0 4px var(--dot-blue)}
+.sw.gold i{background:#3a2a08}.sw.gold i.on{background:#ffcf3a;box-shadow:0 0 4px #ffcf3a}
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.flow li{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;align-items:start}
+.flow .st{font-family:var(--f-display);font-size:12px;text-align:center;border-radius:6px;padding:3px 4px;letter-spacing:.04em}
+.flow .st.n{background:#3a2228;color:var(--text)}
+.flow .st.h{background:#2c3f7a;color:#dbe8ff}
+.flow .st.a{background:var(--at);color:#3a1d00}
+.flow .st.z{background:#9fd0ff;color:#0a1a3a}
+.flow p{margin:0;font-size:13px;color:var(--muted);line-height:1.55}
+.flow p b{color:var(--text)}
+.roles{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.roles .ex{display:flex;gap:2px}
+.roles .ex>span{width:26px;height:26px;display:grid;place-items:center;background:var(--ivory);border-radius:3px;font-size:15px;overflow:hidden}
+.roles .ex .s-replay{font-size:5.5px;padding:3px 1px;box-shadow:none;letter-spacing:0}
+.roles .ex .s-seven{font-size:20px;text-shadow:1px 1px 0 #6b0006}
+.roles .ex .mid{outline:2px solid var(--seven);outline-offset:-2px}
+.roles .nm{font-size:13px;min-width:0}
+.roles .nm small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.roles .exp{font-family:var(--f-lcd);font-size:12px;color:var(--gold);white-space:nowrap}
+.note{color:var(--muted);font-size:13px;margin:10px 0 0;line-height:1.6}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:#140709;border-radius:10px;padding:8px 10px}
+.stat span{display:block;font-size:11px;color:var(--muted);letter-spacing:.06em}
+.stat b{font-family:var(--f-lcd);font-size:22px;color:var(--text);font-variant-numeric:tabular-nums}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list .mk{font-family:var(--f-lcd);text-align:center}
+.list .mk.ok{color:var(--ok)}.list .mk.ng{color:var(--ng)}
+.list .w{min-width:0}
+.list .w b{font-weight:700;margin-right:8px;word-break:break-word}
+.list .w span{color:var(--muted);font-size:13px}
+.list .w i{font-style:normal;font-family:var(--f-lcd);font-size:11px;color:var(--gold);margin-left:6px}
+.list .cnt{font-family:var(--f-lcd);font-size:12px;color:var(--ng);margin-right:6px}
+.mini{background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--muted)}
+.mini:hover{color:var(--text);border-color:var(--brass)}
+.empty{color:var(--muted);font-size:13px;margin:0}
+.keys{color:var(--muted);font-size:12px;text-align:center;margin:0}
+.keys kbd{font-family:var(--f-lcd);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--text)}
+
+/* ---- Settings ---- */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,3,5,.72);display:grid;place-items:center;padding:20px max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.sheet{width:100%;max-width:520px;background:var(--panel);border:2px solid var(--brass);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.sheet h2{margin:0;font-family:var(--f-display);font-weight:400;color:var(--brass-hi);font-size:20px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.field>.lb{font-size:13px;color:var(--muted);font-weight:700}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{flex:1;min-width:120px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.seg input:checked+span{color:var(--brass-hi);font-weight:700}
+.seg label:has(input:checked){border-color:var(--brass);background:#2e1620}
+select,textarea{background:#140709;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+textarea{min-height:110px;resize:vertical;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.check{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--brass);background:#2e1620;border-radius:10px;padding:8px 14px;color:var(--brass-hi);font-weight:700}
+.btn.primary{background:var(--brass);color:#2a1600}
+.btn.danger{border-color:var(--ng);color:#ffb0b2;background:transparent}
+.btn.danger.armed{background:var(--ng);color:#2a0507}
+.sheet .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);margin:0}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:#0e0608;border:1px solid var(--brass);color:var(--text);padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:40}
+
+/* ---- 画面に収める:スマホ ---- */
+@media (max-width:600px){
+  :root{--cell:clamp(40px,calc((100dvh - 545px) / 3),58px)}
+  body{padding-block:8px 32px}
+  .top{margin-bottom:8px;gap:8px}
+  .brand{font-size:20px}.brand small,.mode-chip{display:none}
+  .coins{padding:2px 10px 2px 4px}.coins b{font-size:18px}.coin-ico{width:20px;height:20px}
+  .icon-btn{padding:4px 10px;font-size:13px}
+  .cabinet{padding:8px;gap:8px;border-radius:16px}
+  .marquee{display:none}
+  .dotframe{padding:3px;border-width:2px}
+  #dot{max-width:calc(12dvh * 64 / 24)}
+  .window{padding:6px;gap:6px;border-width:2px}
+  .lines{inset:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
+  .stops{padding:0 8px}
+  .stopb{aspect-ratio:2.8/1;width:min(100%,84px);font-size:12px;box-shadow:0 3px 0 #1a0a0a}
+  .meter{padding:1px 8px}.meter b{font-size:15px}.meter span{font-size:10px}
+  .quiz{padding:6px 10px 8px}
+  .qtag,.qspeak{top:3px;font-size:11px}
+  .prompt{font-size:clamp(20px,6vw,28px);margin-top:14px}
+  .prompt.ja{font-size:clamp(18px,5vw,24px)}
+  .sub{font-size:12px;min-height:1.4em;line-height:1.4}
+  .choices{gap:6px}
+  .choice{min-height:42px;font-size:14px;padding:5px 8px;gap:6px;box-shadow:0 3px 0 var(--ivory-shade)}
+  .choice .k{width:20px;height:20px;font-size:12px}
+  .spin{padding:7px 12px;font-size:20px;border-radius:12px;box-shadow:0 4px 0 #5a3c10,inset 0 2px 0 rgba(255,255,255,.6)}
+  .spin small{font-size:10px}
+  .keys{display:none}
+}
+/* ---- 画面に収める:横長の画面はリールと回答を左右に ---- */
+@media (min-width:1000px){
+  :root{--cell:clamp(48px,calc((100dvh - 480px) / 3),76px)}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .cabinet{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);column-gap:18px;row-gap:10px;align-items:start}
+  .marquee{grid-column:1 / -1}
+  .cab-l,.cab-r{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .cab-r{position:sticky;top:0}
+  #dot{max-width:calc(22dvh * 64 / 24)}
+  .side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .cell.hit,.cabinet.flash,.banner div,.stopb.on{animation:none}
+  .strip.blur{filter:none}
+}
+/* C++版:選択肢の説明文が長いので文字を小さめに */
+.choice{font-size:14px;line-height:1.3}
+.prompt{font-family:var(--f-lcd);letter-spacing:.01em}
+@media (max-width:600px){
+  .choice{font-size:12px;line-height:1.25;min-height:40px;padding:4px 8px}
+  .prompt{font-size:clamp(18px,5.6vw,26px)}
+}
+</style>
+
+<header class="top">
+  <div class="brand">C++スロット<small>DOT OWL</small></div>
+  <span class="mode-chip" id="modeChip">C++問題モード</span>
+  <div class="spacer"></div>
+  <div class="coins" aria-label="所持コイン"><i class="coin-ico"></i><b id="coins">200</b></div>
+  <button class="icon-btn" id="openSettings" type="button">設定</button>
+</header>
+
+<main class="app">
+  <section class="cabinet" id="cabinet" aria-label="スロット台">
+    <div class="marquee" id="marquee" aria-hidden="true"></div>
+
+    <div class="cab-l">
+    <div class="dotframe"><canvas id="dot" aria-label="ドット表示"></canvas></div>
+
+    <div class="window" id="window">
+      <div class="reel"><div class="strip"></div></div>
+      <div class="reel"><div class="strip"></div></div>
+      <div class="reel"><div class="strip"></div></div>
+      <svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="0" y1="50" x2="300" y2="50"/><line x1="0" y1="250" x2="300" y2="250"/>
+        <line x1="0" y1="20" x2="300" y2="280"/><line x1="0" y1="280" x2="300" y2="20"/>
+        <line class="mid" x1="0" y1="150" x2="300" y2="150"/>
+      </svg>
+    </div>
+
+    <div class="stops" id="stops">
+      <button class="stopb" type="button" data-r="0" disabled aria-label="左リールを止める">STOP</button>
+      <button class="stopb" type="button" data-r="1" disabled aria-label="中リールを止める">STOP</button>
+      <button class="stopb" type="button" data-r="2" disabled aria-label="右リールを止める">STOP</button>
+    </div>
+
+    <div class="meters">
+      <div class="meter" id="m1"><span id="m1k">STATE</span><b id="m1v">通常</b></div>
+      <div class="meter" id="m2"><span id="m2k">G数</span><b id="m2v">0</b></div>
+      <div class="meter" id="m3"><span id="m3k">天井まで</span><b id="m3v">600</b></div>
+    </div>
+    </div>
+
+    <div class="cab-r">
+
+    <div class="quiz quizonly" id="quiz" aria-live="polite">
+      <div class="qtag" id="qtag">QUESTION</div>
+      <button class="qspeak" id="speakBtn" type="button" hidden aria-label="発音を聞く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>発音
+      </button>
+      <div class="prompt" id="prompt">PUSH SPIN</div>
+      <div class="sub" id="sub">答えたら画面のどこかをタップして止める。Lv.3正解は50%でレア役</div>
+      <div class="timer"><i id="timerBar"></i></div>
+    </div>
+    <p class="slotmsg" id="slotmsg" hidden>SPINでレバーオン → 画面のどこをタップしても左から順に止まる</p>
+
+    <div class="choices quizonly" id="choices">
+      <button class="choice idle" type="button" disabled data-i="0"><span class="k">1</span><span class="t">—</span></button>
+      <button class="choice idle" type="button" disabled data-i="1"><span class="k">2</span><span class="t">—</span></button>
+      <button class="choice idle" type="button" disabled data-i="2"><span class="k">3</span><span class="t">—</span></button>
+      <button class="choice idle" type="button" disabled data-i="3"><span class="k">4</span><span class="t">—</span></button>
+    </div>
+
+    <button class="spin" id="spinBtn" type="button">SPIN<small>3枚</small></button>
+    <p class="keys"><kbd>Space</kbd> スピン/順にストップ ・ 画面タップでもストップ ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>1</kbd>〜<kbd>3</kbd> ストップ</p>
+    </div>
+
+    <div class="banner" id="banner" hidden><div></div></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>ドット演出の見方</h2>
+      <ul class="dotkey">
+        <li><span class="sw red" id="swRed"></span><span><b>第1停止で目が光る・羽根が舞う</b>とレア役のチャンス(高確中は少し出にくい)。<b>第3停止でドットが動けばチャンス。</b>フクロウが「顔を出す」<「横切る」<「ホー!と鳴く」の順に期待度アップ。高確中ほど出やすい。</span></li>
+        <li><span class="sw blue" id="swBlue"></span><span><b>青ドットなら高確確定。</b>赤ドットは通常・高確どちらでも出る。</span></li>
+        <li><span class="sw red" id="swHint"></span><span><b>小役予告:</b>ドットに出たリプレイ・ベル・チェリー・星(チャンス目)の役が揃う。<b>違う役が揃ったら矛盾でAT確定!</b></span></li>
+        <li><span class="sw red" id="swBattle"></span><span><b>ルーレット・対決</b>に発展したら大チャンス。勝てばAT、負けたら残念。</span></li>
+        <li><span class="sw gold" id="swFreeze"></span><span><b>ロングフリーズ:</b>中段チェリーの次ゲーム1/2で画面がブラックアウト。赤7が揃い、<b>ストック5〜10個+継続率80%以上</b>でAT開始(AT中なら+5〜10個)。</span></li>
+        <li><span class="sw gold" id="swGold"></span><span><b>金ドットの「GET!」でAT確定。</b>次のゲームで赤7を狙え(目押し)。</span></li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>ゲームの流れ</h2>
+      <ul class="flow">
+        <li><span class="st n">通常</span><p>1回3枚。内部状態は<b>通常</b>と<b>高確</b>(画面には出ない)。チェリー・チャンス目で高確へ移行しやすい。通常中のAT当選はかなり薄い。</p></li>
+        <li><span class="st h">高確</span><p>チェリー・チャンス目からの<b>AT当選率が大幅アップ</b>。ATは基本ここから。一定ゲームで通常へ転落。</p></li>
+        <li><span class="st a">OWL RUSH</span><p>1セット20GのAT。ベルを取りながら進む。チェリー・チャンス目で<b>継続率アップ</b>や<b>ストック</b>。セット終了時、ストックがあれば継続、なければ継続率で抽選。</p></li>
+        <li><span class="st z">MOON TIME</span><p>ストック特化ゾーン(5G)。毎ゲーム高確率でストック獲得。中段チェリーなどで突入。</p></li>
+      </ul>
+      <p class="note">AT終了後は30Gの高確が確定。通常600GでAT確定(天井)。</p>
+    </section>
+
+    <section class="panel">
+      <h2>役と出目</h2>
+      <div class="roles" id="roles"></div>
+      <p class="note">5ライン(中段・上段・下段・斜め)。画面のどこをタップしても左から順に止まり、STOPボタンなら好きな順に止められる。リールは押した位置から最大4コマすべって止まる。赤7だけは4コマ以内で狙わないと取りこぼし(次ゲームに持ち越し)。</p>
+    </section>
+
+    <section class="panel">
+      <h2>成績</h2>
+      <div class="stats">
+        <div class="stat"><span>正答率</span><b id="stRate">—</b></div>
+        <div class="stat"><span>回答数</span><b id="stCount">0</b></div>
+        <div class="stat"><span>AT回数</span><b id="stAt">0</b></div>
+        <div class="stat"><span>最高セット</span><b id="stSet">0</b></div>
+      </div>
+    </section>
+
+    <section class="panel quizonly" id="histPanel">
+      <h2>今日の履歴</h2>
+      <ul class="list" id="history"></ul>
+      <p class="empty" id="historyEmpty">まだ回答していません。SPINを押すと最初の問題が出ます。</p>
+    </section>
+
+    <section class="panel quizonly" id="weakPanel">
+      <h2>苦手な用語</h2>
+      <ul class="list" id="weak"></ul>
+      <p class="empty" id="weakEmpty">間違えた用語がここに集まり、出題されやすくなります。</p>
+    </section>
+  </aside>
+</main>
+
+<div class="overlay" id="settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <h2 id="setTitle">設定</h2>
+    <div class="field">
+      <span class="lb">プレイモード</span>
+      <div class="seg">
+        <label><input type="radio" name="play" id="playQuiz" value="quiz"><span>C++問題モード</span></label>
+        <label><input type="radio" name="play" id="playSlot" value="slot"><span>スロットのみ</span></label>
+      </div>
+      <p class="hint">C++問題モードは毎ゲーム4択に答えてから止めます。不正解だとハズレ。Lv.2の正解はレア役が約1.9倍、Lv.3の正解は50%でレア役。</p>
+    </div>
+    <div class="field">
+      <span class="lb">出題形式</span>
+      <div class="seg">
+        <label><input type="radio" name="dir" id="dirEn" value="en2ja"><span>用語 → 説明</span></label>
+        <label><input type="radio" name="dir" id="dirJa" value="ja2en"><span>説明 → 用語</span></label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="setSel">出題範囲</label>
+      <select id="setSel">
+        <option value="mix">全レベル混合(おすすめ)</option>
+        <option value="lv1">Lv.1 基礎文法だけ</option>
+        <option value="lv2">Lv.2 クラス・STL・メモリだけ</option>
+        <option value="lv3">Lv.3 Win32 API・モダンC++だけ</option>
+        <option value="weak">苦手な用語だけ</option>
+        <option value="custom">マイ問題(Lv.2扱い)</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="timeSel">制限時間</label>
+        <select id="timeSel">
+          <option value="0">なし</option>
+          <option value="6">6秒</option>
+          <option value="10">10秒</option>
+          <option value="15">15秒</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="soundChk"> 効果音</label>
+      <label class="check"><input type="checkbox" id="speakChk"> 用語を英語で読み上げ</label>
+    </div>
+    <div class="field">
+      <label for="customTxt">マイ問題(1行に「用語 => 説明」またはタブ区切り)</label>
+      <textarea id="customTxt" placeholder="std::optional => 値があるかないかを表す型&#10;CreateFile => ファイルを開く・作成するWin32 API&#10;HBRUSH => 塗りつぶし用ブラシのハンドル&#10;WM_CLOSE => 閉じるボタンが押されたときのメッセージ"></textarea>
+    </div>
+    <div class="foot">
+      <button class="btn danger" id="resetBtn" type="button">データをリセット</button>
+      <button class="btn primary" id="closeSettings" type="button">保存して閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<canvas id="fx"></canvas>
+
+<script>
+(() => {
+"use strict";
+
+/* ===================== C++問題データ(用語 ▸ 説明) ===================== */
+const RAW = {
+1:`int ▸ 整数型
+double ▸ 倍精度浮動小数点型
+float ▸ 単精度浮動小数点型
+char ▸ 1文字を表す型
+bool ▸ 真偽値(true/false)の型
+void ▸ 値がないことを表す型
+unsigned ▸ 負の値を持たない整数にする修飾子
+long long ▸ 64ビット以上の整数型
+auto ▸ 初期化式から型を推論する
+const ▸ 値を変更できないことを示す
+#include ▸ ヘッダーファイルを取り込む
+#define ▸ プリプロセッサのマクロを定義する
+main ▸ プログラムの実行が始まる関数
+return ▸ 関数から値を返して終了する
+if ▸ 条件によって処理を分ける
+else ▸ ifの条件が偽のときの処理
+switch ▸ 値に応じて複数の分岐を行う
+case ▸ switch文の分岐ラベル
+break ▸ ループやswitchを抜ける
+continue ▸ ループの次の繰り返しへ進む
+for ▸ 初期化・条件・更新を書く繰り返し
+while ▸ 条件が真の間繰り返す
+do while ▸ 最低1回実行してから条件を判定する繰り返し
+std::cout ▸ 標準出力ストリーム
+std::cin ▸ 標準入力ストリーム
+std::endl ▸ 改行して出力をフラッシュする
+std::string ▸ 文字列を扱う標準クラス
+std::to_string ▸ 数値を文字列に変換する
+std::stoi ▸ 文字列をintに変換する
+namespace ▸ 名前の衝突を防ぐ名前空間
+using namespace std; ▸ std::を省略できるようにする
+// ▸ 行末までのコメント
+/* */ ▸ 範囲を囲む複数行コメント
+; ▸ 文の終わりを示す
+{ } ▸ ブロック(複合文)を囲む
+= ▸ 代入演算子
+== ▸ 等しいかを比較する演算子
+!= ▸ 等しくないかを比較する演算子
+&& ▸ 論理積(かつ)
+|| ▸ 論理和(または)
+! ▸ 論理否定
+% ▸ 割り算の余りを求める演算子
+++ ▸ 1増やすインクリメント演算子
+-- ▸ 1減らすデクリメント演算子
++= ▸ 足してから代入する複合代入演算子
+int a[10]; ▸ 要素10個のint配列を宣言する
+a[0] ▸ 配列の先頭の要素
+sizeof ▸ 型や変数のバイト数を得る
+static_cast ▸ コンパイル時に検査される明示的な型変換
+nullptr ▸ 何も指さないポインタ値
+enum ▸ 名前付き定数の列挙型
+struct ▸ 複数のデータをまとめる構造体
+typedef ▸ 型に別名を付ける(古い書き方)
+parameter ▸ 関数定義側で受け取る仮引数
+argument ▸ 関数呼び出し時に渡す実引数
+scope ▸ 名前が有効な範囲
+local variable ▸ 関数やブロックの中だけで有効な変数
+global variable ▸ どの関数からも使える変数
+compile ▸ ソースコードを機械語に翻訳する
+link ▸ オブジェクトファイルを結合して実行ファイルを作る
+header file (.h) ▸ 宣言をまとめたファイル
+source file (.cpp) ▸ 実装を書くファイル
+syntax error ▸ 文法の誤りによるコンパイルエラー
+overflow ▸ 型が表せる範囲を超えること
+debug ▸ バグを見つけて直すこと`,
+2:`class ▸ データと処理をまとめた型の定義
+object ▸ クラスから作られた実体(インスタンス)
+public ▸ クラスの外からもアクセスできる
+private ▸ クラスの内部からだけアクセスできる
+protected ▸ 自クラスと派生クラスからアクセスできる
+constructor ▸ オブジェクト生成時に呼ばれる初期化関数
+destructor ▸ オブジェクト破棄時に呼ばれる関数
+this ▸ 呼び出し元のオブジェクト自身を指すポインタ
+member function ▸ クラスに属する関数(メソッド)
+member variable ▸ クラスに属する変数
+inheritance ▸ 既存クラスの機能を引き継いで新しいクラスを作る
+virtual ▸ 派生クラスで上書きできる関数にする
+override ▸ 基底クラスの仮想関数の上書きを明示する
+pure virtual (= 0) ▸ 実装を持たない仮想関数
+abstract class ▸ 純粋仮想関数を持ちインスタンス化できないクラス
+polymorphism ▸ 同じ呼び出しで実際の型に応じた処理が動く性質
+encapsulation ▸ データを隠して決めた操作だけ公開すること
+overload ▸ 同じ名前で引数の違う関数を複数定義する
+operator overloading ▸ 演算子に独自の動作を定義する
+static member ▸ 全オブジェクトで共有されるメンバ
+const member function ▸ メンバ変数を変更しないと保証する関数
+friend ▸ 他のクラスや関数にprivateへのアクセスを許す
+pointer ▸ メモリアドレスを保持する変数
+reference (T&) ▸ 既存の変数の別名
+&x ▸ 変数xのアドレスを得る
+*p ▸ ポインタpが指す先の値を取り出す
+-> ▸ ポインタ経由でメンバにアクセスする
+new ▸ ヒープにオブジェクトを確保する
+delete ▸ newで確保したメモリを解放する
+delete[] ▸ new[]で確保した配列を解放する
+memory leak ▸ 解放し忘れたメモリが残り続けること
+stack memory ▸ 関数呼び出しごとに自動で確保・解放される領域
+heap ▸ 実行中に動的に確保するメモリ領域
+dangling pointer ▸ 解放済みの領域を指したままのポインタ
+std::vector ▸ 要素数を変えられる動的配列
+std::array ▸ 要素数が固定の配列コンテナ
+std::map ▸ キーの順に並んだ連想配列
+std::unordered_map ▸ ハッシュを使う順序なしの連想配列
+std::set ▸ 重複しない値の集合(順序付き)
+std::list ▸ 双方向連結リスト
+std::pair ▸ 2つの値を1組にまとめる型
+push_back ▸ vectorの末尾に要素を追加する
+size() ▸ コンテナの要素数を返す
+begin() / end() ▸ 先頭と末尾の次を指すイテレータを返す
+iterator ▸ コンテナの要素を順にたどるオブジェクト
+range-based for ▸ for (auto x : v) の形で全要素を処理する
+std::sort ▸ 範囲の要素を並べ替える
+std::find ▸ 範囲から値を探す
+std::swap ▸ 2つの値を入れ替える
+template ▸ 型を引数にして汎用的な関数やクラスを作る
+typename ▸ テンプレート引数が型であることを示す
+exception ▸ 実行時エラーを通知する仕組み
+try / catch ▸ 例外を捕まえて処理する
+throw ▸ 例外を投げる
+std::runtime_error ▸ 実行時エラーを表す標準の例外クラス
+std::string_view ▸ 文字列をコピーせず参照する軽量な型
+lambda [](){} ▸ その場で書ける無名関数
+const T& ▸ コピーせず変更もしない引数の受け取り方
+pass by value ▸ 引数をコピーして渡すこと
+std::fstream ▸ ファイルの読み書きを行うストリーム`,
+3:`WinMain ▸ Windows GUIアプリの開始関数
+HWND ▸ ウィンドウを識別するハンドル
+HINSTANCE ▸ 実行中のモジュール(アプリ)のハンドル
+HDC ▸ 描画に使うデバイスコンテキストのハンドル
+HANDLE ▸ カーネルオブジェクトなどを指す汎用ハンドル
+WNDCLASSEX ▸ ウィンドウクラスの情報をまとめた構造体
+RegisterClassEx ▸ ウィンドウクラスをOSに登録する
+CreateWindowEx ▸ ウィンドウを作成する
+ShowWindow ▸ ウィンドウの表示状態を設定する
+UpdateWindow ▸ 更新領域があればWM_PAINTを直接送って再描画させる
+WndProc ▸ ウィンドウに届くメッセージを処理するコールバック関数
+message loop ▸ メッセージを取り出して配り続ける繰り返し
+GetMessage ▸ メッセージが来るまで待って取り出す
+PeekMessage ▸ 待たずにメッセージの有無を調べる
+TranslateMessage ▸ キー入力メッセージを文字メッセージ(WM_CHAR)に変換する
+DispatchMessage ▸ メッセージをウィンドウプロシージャへ送る
+DefWindowProc ▸ 自分で処理しないメッセージの既定処理を行う
+PostQuitMessage ▸ WM_QUITを出してメッセージループを終わらせる
+WM_CREATE ▸ ウィンドウ作成時に届くメッセージ
+WM_PAINT ▸ 再描画が必要なときに届くメッセージ
+WM_DESTROY ▸ ウィンドウが破棄されるときに届くメッセージ
+WM_COMMAND ▸ ボタンやメニューの操作で届くメッセージ
+WM_LBUTTONDOWN ▸ マウスの左ボタンが押されたときのメッセージ
+WM_KEYDOWN ▸ キーが押されたときのメッセージ
+WM_SIZE ▸ ウィンドウのサイズが変わったときのメッセージ
+WM_TIMER ▸ タイマーの時間ごとに届くメッセージ
+SetTimer ▸ 一定間隔でWM_TIMERを発生させる
+BeginPaint / EndPaint ▸ WM_PAINTの処理で描画を開始・終了する
+InvalidateRect ▸ 領域を無効化して再描画を要求する
+SendMessage ▸ メッセージを送り処理が終わるまで待つ
+PostMessage ▸ メッセージをキューに入れてすぐ戻る
+MessageBox ▸ メッセージダイアログを表示する
+TextOut ▸ 指定した位置に文字列を描画する
+GetDC / ReleaseDC ▸ デバイスコンテキストを取得・解放する
+WPARAM / LPARAM ▸ メッセージに付く追加情報のパラメータ
+LRESULT ▸ ウィンドウプロシージャの戻り値の型
+CALLBACK ▸ OSから呼ばれる関数の呼び出し規約(__stdcall)
+wchar_t ▸ ワイド文字型(WindowsではUTF-16)
+L"text" ▸ ワイド文字列リテラル
+UNICODE ▸ API名のW版(ワイド文字版)を使うためのマクロ
+GetLastError ▸ 直前に失敗したAPIのエラーコードを得る
+CloseHandle ▸ カーネルオブジェクトのハンドルを閉じる
+CreateThread ▸ Win32 APIで新しいスレッドを作る
+DLL ▸ 実行時に読み込まれる共有ライブラリ
+LoadLibrary ▸ DLLを実行時に読み込む
+GDI ▸ Windowsの基本的な2D描画機能
+RAII ▸ 取得をコンストラクタ、解放をデストラクタに任せる設計
+std::unique_ptr ▸ 所有者がただ1つのスマートポインタ
+std::shared_ptr ▸ 参照カウントで所有を共有するスマートポインタ
+std::weak_ptr ▸ 所有せずにshared_ptrの対象を参照するポインタ
+std::make_unique ▸ unique_ptrを安全に生成する関数
+std::move ▸ 値を右辺値として扱いムーブを可能にする
+move constructor ▸ 他のオブジェクトの中身を奪って作るコンストラクタ
+T&& ▸ 一時オブジェクトなどの右辺値を受け取る参照
+constexpr ▸ コンパイル時に計算できることを示す
+noexcept ▸ 例外を投げないことを示す
+std::thread ▸ 標準ライブラリのスレッド
+std::mutex ▸ 排他制御のためのロック
+std::lock_guard ▸ スコープの間だけmutexをロックする
+undefined behavior ▸ 規格で動作が決まっていない危険な処理`
+};
+// マイ問題の区切り:タブ / " => " / ⇒(C++の記号と衝突しないように)
+const SEP = /\t| => |⇒/;
+const parse = (txt, lv) => String(txt || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+  const m = l.match(SEP); if (!m) return null;
+  const w = l.slice(0, m.index).trim(), j = l.slice(m.index + m[0].length).trim();
+  return (w && j) ? { w, j, lv } : null;
+}).filter(Boolean);
+const parseBuiltin = (txt, lv) => txt.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [w, j] = l.split(' ▸ '); return { w:w.trim(), j:j.trim(), lv }; });
+const LV = { 1: parseBuiltin(RAW[1], 1), 2: parseBuiltin(RAW[2], 2), 3: parseBuiltin(RAW[3], 3) };
+const ALL = [...LV[1], ...LV[2], ...LV[3]];
+const DIFF = {
+  1: { rate:.62, mult:1.0, label:'Lv.1 ★☆☆' },
+  2: { rate:.28, mult:1.9, label:'Lv.2 ★★☆' },
+  3: { rate:.10, mult:3.2, label:'Lv.3 ★★★' },
+};
+
+/* ===================== リール・役 ===================== */
+const SYMHTML = {
+  seven:'<span class="s-seven">7</span>', bar:'<span class="s-bar">BAR</span>', replay:'<span class="s-replay">REPLAY</span>',
+  bell:'🔔', cherry:'🍒', owl:'🦉',
+};
+const STRIPS = [
+  ['seven','replay','bell','cherry','owl','replay','bell','bar','replay','bell','cherry','owl','replay','bell','seven','replay','bell','owl','replay','bell','cherry'],
+  ['seven','bell','replay','owl','bell','replay','cherry','bell','replay','bar','bell','replay','owl','bell','replay','seven','bell','replay','cherry','bell','replay'],
+  ['seven','replay','bell','owl','replay','bell','cherry','replay','bell','bar','replay','bell','owl','replay','bell','seven','replay','bell','cherry','replay','bell'],
+];
+const LINES = [[1,1,1],[0,0,0],[2,2,2],[0,1,2],[2,1,0]];
+const ROLE = {
+  none:   { name:'ハズレ', pay:0 },
+  replay: { name:'リプレイ', pay:0 },
+  bell:   { name:'ベル', pay:9 },
+  cherry: { name:'チェリー', pay:2, rare:true },
+  chance: { name:'チャンス目', pay:1, rare:true },
+  mcherry:{ name:'中段チェリー', pay:2, rare:true },
+  seven:  { name:'赤7揃い', pay:0 },
+};
+function classify(idx){
+  const g = idx.map((i,r) => { const s = STRIPS[r], n = s.length; return [s[(i-1+n)%n], s[i], s[(i+1)%n]]; });
+  const wins = [];
+  for (const L of LINES){
+    const x = [g[0][L[0]], g[1][L[1]], g[2][L[2]]];
+    if (x[0] === x[1] && x[1] === x[2] && x[0] !== 'cherry') wins.push({ sym:x[0], cells:L.map((row,r)=>[r,row]) });
+  }
+  const cr = g[0].indexOf('cherry');
+  const chance = g[0][1] === 'replay' && g[1][1] === 'replay' && g[2][1] === 'bell';
+  const total = wins.length + (cr >= 0 ? 1 : 0) + (chance ? 1 : 0);
+  if (!total) return { role:'none', cells:[] };
+  if (total > 1) return { role:'mixed' };
+  if (cr >= 0) return { role: cr === 1 ? 'mcherry' : 'cherry', cells:[[0,cr]] };
+  if (chance) return { role:'chance', cells:[[0,1],[1,1],[2,1]] };
+  if (!['seven','bell','replay'].includes(wins[0].sym)) return { role:'mixed' };
+  return { role:wins[0].sym, cells:wins[0].cells };
+}
+const PATTERNS = {};
+for (let a=0;a<21;a++) for (let b=0;b<21;b++) for (let c=0;c<21;c++){
+  const k = classify([a,b,c]); if (k.role === 'mixed') continue;
+  (PATTERNS[k.role] = PATTERNS[k.role] || []).push({ idx:[a,b,c], cells:k.cells });
+}
+
+/* ===================== スペック ===================== */
+const BET = 3, TENJO = 600, SET_G = 20, ZONE_G = 5, AFTER_HIGH = 30;
+const RATES = [50, 66, 80, 90];
+const AT_P   = { normal:{ cherry:.01, chance:.04, mcherry:1 }, high:{ cherry:.25, chance:.5, mcherry:1 } }; // AT当選率
+const HIGH_P = { cherry:.35, chance:.7, mcherry:1 };   // 高確移行率
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+const chance = p => Math.random() < p;
+
+function drawRole(lv, at){
+  // Lv.3正解:50%でレア役(内訳は通常の比率どおり)
+  if (lv === 3 && Math.random() < .5){
+    const rw = at ? { cherry:1/30, chance:1/80, mcherry:1/700 } : { cherry:1/30, chance:1/80, mcherry:1/1500 };
+    let r = Math.random() * Object.values(rw).reduce((a,b)=>a+b,0);
+    for (const k in rw){ r -= rw[k]; if (r < 0) return k; }
+    return 'cherry';
+  }
+  if (lv === 3){ let k; do { k = drawRole(1, at); } while (ROLE[k].rare); return k; } // 残り50%はレア役なし
+  const m = DIFF[lv].mult;
+  const w = at
+    ? { replay:.13, bell:.72, cherry:1/30*m, chance:1/80*m, mcherry:1/700*m }
+    : { replay:.137, bell:.20, cherry:1/30*m, chance:1/80*m, mcherry:1/1500*m };
+  let r = Math.random();
+  for (const k in w){ r -= w[k]; if (r < 0) return k; }
+  return 'none';
+}
+function drawRate(){ const r = Math.random(); return r < .45 ? 0 : r < .78 ? 1 : r < .95 ? 2 : 3; }
+
+/* ===================== 保存 ===================== */
+const KEY = 'cppslot.v1';
+const DEF = { coins:200, answered:0, correct:0, atCount:0, maxSet:0,
+  play:'quiz', dir:'en2ja', set:'mix', time:10, sound:true, speak:false, custom:'', words:{},
+  mode:'normal', high:false, highG:0, gcount:0, atWon:false, zencho:0, announced:false, route:'battle',
+  set_:0, setG:0, rate:0, stock:0, zoneLeft:0, atGet:0, freeSpin:false, freeze:false };
+let S = { ...DEF };
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = { ...DEF, ...d, words: d.words || {} }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ===================== DOM ===================== */
+const $ = id => document.getElementById(id);
+const el = { coins:$('coins'), prompt:$('prompt'), sub:$('sub'), quiz:$('quiz'), qtag:$('qtag'), speak:$('speakBtn'),
+  timer:$('timerBar'), spin:$('spinBtn'), banner:$('banner'), cab:$('cabinet'), slotmsg:$('slotmsg'),
+  hist:$('history'), histEmpty:$('historyEmpty'), weak:$('weak'), weakEmpty:$('weakEmpty'), marquee:$('marquee') };
+const choiceBtns = [...document.querySelectorAll('.choice')];
+const stopBtns = [...document.querySelectorAll('.stopb')];
+function setStops(on){ stopBtns.forEach(b => { b.disabled = !on; b.classList.toggle('on', on); }); }
+
+/* ===================== 効果音 ===================== */
+let AC = null;
+function audio(){ if (!S.sound) return null; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } return AC; }
+function tone(f, dur, type='square', vol=.06, at=0, f2=null){
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  lever(){ tone(220,.08,'square',.05); tone(330,.12,'square',.05,.06,660); },
+  tick(){ tone(1900,.012,'square',.018); },
+  stop(){ tone(110,.09,'square',.09); tone(70,.12,'sine',.12); },
+  ok(){ tone(988,.1,'triangle',.08); tone(1319,.22,'triangle',.08,.09); },
+  ng(){ tone(180,.32,'sawtooth',.06,0,90); },
+  rare(){ tone(1568,.08,'square',.05); tone(2093,.18,'square',.05,.07); },
+  peek(){ tone(660,.06,'square',.04); tone(880,.08,'square',.04,.08); },
+  flap(){ for (let i=0;i<4;i++) tone(500+i*90,.05,'square',.035,i*.11); },
+  hoot(){ tone(392,.22,'triangle',.08,0,330); tone(392,.3,'triangle',.08,.3,311); },
+  blue(){ tone(1046,.12,'sine',.07); tone(1568,.25,'sine',.07,.1); },
+  fanfare(){ [523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>tone(f,.16,'triangle',.07,i*.11)); },
+  up(){ [880,1175,1568,2093].forEach((f,i)=>tone(f,.1,'square',.045,i*.06)); },
+  storm(){ tone(120,1.6,'sawtooth',.03,0,60); },
+  heart(){ for (let i=0;i<3;i++){ tone(60,.12,'sine',.2,i*.65); tone(55,.12,'sine',.16,i*.65+.24); } },
+  battle(win){ tone(220,.15,'square',.05); tone(220,.15,'square',.05,.25); for (let i=0;i<5;i++) tone(150+i*30,.08,'sawtooth',.04,.9+i*.45); setTimeout(() => win ? null : tone(160,.5,'sawtooth',.05,0,80), 3300); },
+  roulette(win){ for (let i=0;i<24;i++) tone(1200,.02,'square',.02, Math.pow(i/24,1.6)*2.6); setTimeout(() => win ? null : tone(160,.5,'sawtooth',.05,0,80), 3200); },
+  coin(){ tone(2093,.05,'square',.022); },
+  roll(){ tone(1200 + Math.random()*600,.02,'square',.015); },
+};
+
+/* ===================== ドット表示 ===================== */
+const FONT = {
+  'A':[14,17,17,31,17,17,17],'B':[30,17,17,30,17,17,30],'C':[14,17,16,16,16,17,14],'D':[28,18,17,17,17,18,28],
+  'E':[31,16,16,30,16,16,31],'F':[31,16,16,30,16,16,16],'G':[14,17,16,23,17,17,15],'H':[17,17,17,31,17,17,17],
+  'I':[14,4,4,4,4,4,14],'J':[7,2,2,2,2,18,12],'K':[17,18,20,24,20,18,17],'L':[16,16,16,16,16,16,31],
+  'M':[17,27,21,21,17,17,17],'N':[17,17,25,21,19,17,17],'O':[14,17,17,17,17,17,14],'P':[30,17,17,30,16,16,16],
+  'Q':[14,17,17,17,21,18,13],'R':[30,17,17,30,20,18,17],'S':[15,16,16,14,1,1,30],'T':[31,4,4,4,4,4,4],
+  'U':[17,17,17,17,17,17,14],'V':[17,17,17,17,17,10,4],'W':[17,17,17,21,21,21,10],'X':[17,17,10,4,10,17,17],
+  'Y':[17,17,17,10,4,4,4],'Z':[31,1,2,4,8,16,31],
+  '0':[14,17,19,21,25,17,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,2,4,8,31],'3':[31,2,4,2,1,17,14],
+  '4':[2,6,10,18,31,2,2],'5':[31,16,30,1,1,17,14],'6':[6,8,16,30,17,17,14],'7':[31,1,2,4,8,8,8],
+  '8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,2,12],
+  '!':[4,4,4,4,4,0,4],'%':[24,25,2,4,8,19,3],'+':[0,4,4,31,4,4,0],'-':[0,0,0,31,0,0,0],
+  '?':[14,17,1,2,4,0,4],'.':[0,0,0,0,0,12,12],':':[0,12,12,0,12,12,0],' ':[0,0,0,0,0,0,0],
+};
+const OWL_OPEN = [
+  "................",
+  "...#........#...",
+  "...##......##...",
+  "...##########...",
+  "..############..",
+  "..#...####...#..",
+  "..#.#.####.#.#..",
+  "..#...####...#..",
+  "..#####..#####..",
+  "..######.#####..",
+  "...##########...",
+  "...#.#.##.#.#...",
+  "...##########...",
+  "....########....",
+  ".....#....#.....",
+  "....##....##....",
+];
+const OWL_BLINK = OWL_OPEN.map((r,i) => i === 5 || i === 7 ? "..############.." : i === 6 ? "..#...####...#.." : r);
+const OWL_HOOT = OWL_OPEN.map((r,i) => i === 8 ? "..#####..#####.." : i === 9 ? "..#####..#####.." : i === 10 ? "...####..####..." : r);
+const withWings = (base, rows) => base.map((r,i) => {
+  const w = rows[i]; if (!w) return r;
+  const a = r.split(''); if (w & 1){ a[0] = '#'; a[15] = '#'; } if (w & 2){ a[1] = '#'; a[14] = '#'; } return a.join('');
+});
+const OWL_UP = withWings(OWL_OPEN, { 2:1, 3:3, 4:3, 5:2, 6:2 });
+const OWL_DOWN = withWings(OWL_OPEN, { 9:2, 10:3, 11:3, 12:1 });
+const CROW = [
+  "................",
+  "........####....",
+  "......#######...",
+  "....###.#####...",
+  "..######.####...",
+  "....#########...",
+  ".....#########..",
+  ".....##########.",
+  "....###########.",
+  "....##########..",
+  ".....########...",
+  "......######....",
+  ".......#..#.....",
+  "......##..##....",
+  "................",
+  "................",
+];
+const ICON = {
+  replay:["###########","#.........#","#.#####...#","#.#....#..#","#.#....#..#","#.#####...#","#.#..#....#","#.#...#...#","#.#....#..#","#.........#","###########"],
+  bell:  ["....###....","...#####...","..#######..","..#######..","..#######..",".#########.",".#########.","###########","...........","....###....",".....#....."],
+  cherry:[".......##..","......#....",".....#.....","....#.#....","...#...#...",".###...###.","#####.#####","#####.#####","#####.#####",".###...###.","..........."],
+  chance:[".....#.....",".....#.....","....###....","###########",".#########.","..#######..","...#####...","...##.##...","..##...##..",".##.....##.","#.........#"],
+};
+const HINTS = ['replay','bell','cherry','chance'];
+
+const DM = (() => {
+  const cv = $('dot'), cx = cv.getContext('2d');
+  const W = 64, H = 24, buf = new Uint8Array(W*H);
+  const PAL = { red:['#ff3a2e','#3b0f0d'], blue:['#3fa9ff','#0c1c3d'], gold:['#ffcf3a','#3a2a08'] };
+  let color = 'red', scene = null, idle = null, wpx = 0;
+  function size(){ const d = window.devicePixelRatio || 1; wpx = cv.clientWidth || 500; cv.width = wpx*d; cv.height = wpx*H/W*d; cx.setTransform(d,0,0,d,0,0); }
+  size(); addEventListener('resize', size);
+  const api = {
+    W, H,
+    color(c){ color = c; },
+    set(x,y){ x |= 0; y |= 0; if (x >= 0 && x < W && y >= 0 && y < H) buf[y*W+x] = 1; },
+    textW(s, sc=1){ return String(s).length*6*sc - sc; },
+    text(s, x, y, sc=1){
+      s = String(s).toUpperCase();
+      for (let i=0;i<s.length;i++){
+        const g = FONT[s[i]] || FONT[' '];
+        for (let r=0;r<7;r++) for (let c=0;c<5;c++) if (g[r] & (16 >> c))
+          for (let a=0;a<sc;a++) for (let b=0;b<sc;b++) api.set(x + i*6*sc + c*sc + b, y + r*sc + a);
+      }
+    },
+    center(s, y, sc=1){ api.text(s, Math.round((W - api.textW(s,sc))/2), y, sc); },
+    sprite(rows, x, y){
+      for (let r=0;r<rows.length;r++) for (let c=0;c<rows[r].length;c++) if (rows[r][c] === '#') api.set(x+c, y+r);
+    },
+    noise(p){ for (let i=0;i<buf.length;i++) if (Math.random() < p) buf[i] = 1; },
+    frame(){ for (let x=0;x<W;x++){ api.set(x,0); api.set(x,H-1); } for (let y=0;y<H;y++){ api.set(0,y); api.set(W-1,y); } },
+  };
+  function draw(){
+    if (!wpx) size();
+    const p = wpx / W, r = p * .36, [on, off] = PAL[color];
+    cx.fillStyle = '#080303'; cx.fillRect(0, 0, wpx, p*H);
+    const offP = new Path2D(), onP = new Path2D(), glowP = new Path2D();
+    for (let y=0;y<H;y++) for (let x=0;x<W;x++){
+      const X = x*p + p/2, Y = y*p + p/2;
+      if (buf[y*W+x]){ onP.moveTo(X+r, Y); onP.arc(X, Y, r, 0, 6.2832); glowP.moveTo(X+r*1.9, Y); glowP.arc(X, Y, r*1.9, 0, 6.2832); }
+      else { offP.moveTo(X+r, Y); offP.arc(X, Y, r, 0, 6.2832); }
+    }
+    cx.fillStyle = off; cx.fill(offP);
+    cx.globalAlpha = .2; cx.fillStyle = on; cx.fill(glowP);
+    cx.globalAlpha = 1; cx.fill(onP);
+  }
+  function loop(now){
+    buf.fill(0);
+    if (scene){
+      const t = now - scene.t0;
+      if (t >= scene.dur){ const r = scene.res; scene = null; r(); }
+      else { color = scene.col; scene.fn(t, api); }
+    }
+    if (!scene && idle) idle(now, api);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+  return {
+    play(fn, dur, col='red'){ return new Promise(res => { if (scene) scene.res(); scene = { fn, dur, col, res, t0: performance.now() }; }); },
+    setIdle(fn){ idle = fn; },
+  };
+})();
+
+/* ---- シーン ---- */
+const SC = {
+  peek(t, d){ // 顔を出す(弱)
+    const y = t < 450 ? 24 - (t/450)*18 : t < 1250 ? 6 : 6 + ((t-1250)/400)*18;
+    d.sprite(t > 700 && t < 860 ? OWL_BLINK : OWL_OPEN, 24, y);
+  },
+  eyes(t, d){ // 第1停止:目が光る
+    if (Math.floor(t/120) % 3 === 2) return;
+    for (const x of [22, 38]) for (let a=0;a<4;a++) for (let b=0;b<4;b++) if (!((a===0||a===3)&&(b===0||b===3))) d.set(x+a, 9+b);
+  },
+  feather(t, d){ // 第1停止:羽根が舞い落ちる
+    const y = -6 + (t/900)*30, x = 30 + Math.sin(t/110)*6;
+    d.sprite(["..#",".##","###","###",".##",".#."], x, y);
+  },
+  fly(t, d){ // 横切る(中)
+    const x = -16 + (t/1500)*(64+16);
+    d.sprite(Math.floor(t/110) % 2 ? OWL_UP : OWL_DOWN, x, 4 + Math.sin(t/120)*2);
+  },
+  hoot(t, d){ // ホー!(強)
+    if (t < 650){ d.sprite(Math.floor(t/100) % 2 ? OWL_UP : OWL_DOWN, 64 - (t/650)*40, 4); return; }
+    const k = Math.floor((t-650)/260) % 2;
+    d.sprite(k ? OWL_HOOT : OWL_OPEN, 24, 4);
+    if (k){ d.text('!', 45, 3, 2); d.text('!', 9, 3, 2); }
+    if (t > 1400 && Math.floor(t/80) % 2) d.frame();
+  },
+  fanfare(t, d){ // AT告知
+    if (t < 700){ d.noise(t/700 * .9); return; }
+    if (Math.floor(t/140) % 2) d.frame();
+    d.center('GET!', 5, 2);
+    if (t > 1400) for (let i=0;i<6;i++) d.set(Math.random()*64, Math.random()*24);
+  },
+  textFn(lines, blink=false){
+    return (t, d) => { if (blink && Math.floor(t/220) % 2) return; lines.forEach(([s,y,sc]) => d.center(s, y, sc || 1)); };
+  },
+  heart(t, d){ // フリーズ:鼓動
+    const beat = (t % 650) < 160 || ((t % 650) > 240 && (t % 650) < 360);
+    if (beat){ d.center('?', 1, 3); d.frame(); }
+  },
+  hint(sym){ // 小役予告:図柄を表示
+    return (t, d) => {
+      if (t < 300){ if (Math.floor(t/80) % 2) d.center('?', 5, 2); return; }
+      d.sprite(ICON[sym], 26, 6);
+      if (Math.floor(t/150) % 2){ d.set(22,4); d.set(41,4); d.set(22,18); d.set(41,18); }
+    };
+  },
+  mujun(sym){ // 矛盾:予告と違う役 → AT確定
+    return (t, d) => {
+      d.sprite(ICON[sym], 26, 6);
+      if (t > 500){ for (let i=0;i<13;i++){ d.set(25+i, 5+i); d.set(37-i, 5+i); d.set(26+i, 5+i); d.set(36-i, 5+i); } }
+      if (t > 1000 && Math.floor(t/100) % 2){ d.frame(); d.text('!?', 46, 5, 2); }
+    };
+  },
+  battle(win){ // 対決:フクロウ vs カラス
+    return (t, d) => {
+      if (t < 800){ if (Math.floor(t/120) % 2) d.center('VS', 5, 2); return; }
+      if (t < 2700){
+        const k = Math.floor(t/140) % 2, clash = Math.floor((t-800)/450) % 2;
+        const ox = clash ? 14 : 6, cx = clash ? 34 : 42;
+        d.sprite(k ? OWL_UP : OWL_DOWN, ox, 4 + k);
+        d.sprite(CROW, cx, 4 + (1-k));
+        if (clash) for (let i=0;i<8;i++) d.set(30 + Math.random()*4, 4 + Math.random()*16);
+        return;
+      }
+      if (t < 3300){ if (Math.floor(t/60) % 2) d.frame(); d.sprite(OWL_OPEN, 10, 4); d.sprite(CROW, 38, 4); return; }
+      const u = t - 3300;
+      if (win){ d.color('gold'); d.sprite(OWL_OPEN, 24, 4); d.sprite(CROW, 44, 4 + u/12); if (u > 400) d.text('WIN', 2, 9); }
+      else { d.sprite(OWL_BLINK, 10, 4 + u/12); d.sprite(CROW, 24, 4); if (u > 400) d.text('LOSE', 40, 9); }
+    };
+  },
+  roulette(win){ // ルーレット
+    const items = ['7', 'BAR', '?', 'X', 'OWL'];
+    return (t, d) => {
+      d.text('>', 4, 5, 2); d.text('<', 50, 5, 2);
+      if (t < 2600){ const step = Math.floor(30 * (1 - Math.pow(1 - t/2600, 2))); d.center(items[step % items.length], 5, 2); return; }
+      if (t < 3200){ d.center(Math.floor(t/260) % 2 ? '7' : 'X', 5, 2); return; }
+      if (win){ d.color('gold'); d.center('777', 5, 2); if (Math.floor(t/100) % 2) d.frame(); }
+      else d.center('X', 5, 2);
+    };
+  },
+  storm(win){ // セット継続抽選
+    return (t, d) => {
+      if (t < 1900){
+        d.noise(.12 + Math.sin(t/90)*.06);
+        d.sprite(Math.floor(t/120) % 2 ? OWL_UP : OWL_DOWN, 24, 4 + Math.sin(t/200)*3);
+        return;
+      }
+      if (win){ d.color('gold'); d.center('NEXT!', 5, 2); if (Math.floor(t/120) % 2) d.frame(); }
+      else { const y = Math.min(24, 4 + (t-1900)/20); if (t < 2300) d.sprite(OWL_BLINK, 24, y); else d.center('END', 5, 2); }
+    };
+  },
+};
+function idleScene(now, d){
+  if (S.mode === 'at'){
+    d.color('gold');
+    d.text('SET' + S.set_, 2, 1); const g = S.setG + 'G'; d.text(g, 62 - d.textW(g), 1);
+    d.center('CONT ' + RATES[S.rate] + '%', 9);
+    d.center(S.stock > 0 ? 'STOCK ' + S.stock : 'OWL RUSH', 17);
+  } else if (S.mode === 'zone'){
+    d.color('blue');
+    d.center('MOON TIME', 1); d.center(S.zoneLeft + 'G', 9); d.center('STOCK ' + S.stock, 17);
+    if (Math.floor(now/300) % 2) d.frame();
+  } else if (S.atWon && S.announced){
+    d.color('gold');
+    if (Math.floor(now/260) % 2) d.center('AIM 7', 5, 2);
+  } else {
+    d.color('red');
+    const s = `C++ SLOT  ${S.gcount}G   `;
+    const w = d.textW(s, 2), x = 64 - Math.floor(now/28) % (w + 64);
+    d.text(s, x, 5, 2);
+  }
+}
+DM.setIdle(idleScene);
+
+/* ===================== リール ===================== */
+let aim = false;
+const SPEED = 22, K = 4;
+const easeOutBack = t => 1 + 2*Math.pow(t-1,3) + Math.pow(t-1,2);
+class Reel {
+  constructor(root, strip){
+    this.strip = strip; this.n = strip.length; this.el = root.querySelector('.strip');
+    this.el.innerHTML = [0,1,2].map(() => strip.map(s => `<div class="cell">${SYMHTML[s]}</div>`).join('')).join('');
+    this.cells = [...this.el.children];
+    this.stopIdx = Math.floor(Math.random()*this.n);
+    this.pos = (this.n - this.stopIdx) % this.n; this.speed = 0; this.target = SPEED; this.state = 'idle';
+    this.lastTick = Math.floor(this.pos);
+    this.render();
+  }
+  get cellH(){ return this.cells[0].getBoundingClientRect().height || 70; }
+  render(){
+    const n = this.n, u = ((-this.pos % n) + n) % n;
+    this.el.style.transform = `translateY(${-(n + u - 1) * this.cellH}px)`;
+    this.el.classList.toggle('blur', this.speed > 12 && !aim);
+  }
+  start(){ this.state = 'spin'; this.target = SPEED; this.clearHit(); }
+  stopAt(idx, dist, ms){
+    return new Promise(res => {
+      this.stopIdx = idx; this.goal = this.pos + dist; this.p0 = this.pos;
+      this.e0 = performance.now(); this.ed = ms || Math.min(.3, Math.max(.07, 1.6 * dist / Math.max(this.speed, 4))) * 1000;
+      this.resolve = res; this.state = 'ease';
+    });
+  }
+  update(dt, now){
+    if (this.state === 'spin'){
+      this.speed += (this.target - this.speed) * Math.min(1, dt * 6);
+      this.pos += this.speed * dt;
+    }
+    if (this.state === 'ease'){
+      const t = Math.min(1, (now - this.e0) / this.ed);
+      this.pos = this.p0 + (this.goal - this.p0) * easeOutBack(t);
+      this.speed = t < 1 ? 6 : 0;
+      if (t >= 1){
+        this.pos = this.goal; this.pos -= this.n * Math.floor(this.pos / this.n);
+        this.state = 'idle'; this.speed = 0; sfx.stop();
+        const r = this.resolve; this.resolve = null; r && r();
+      }
+    }
+    const fl = Math.floor(this.pos);
+    if (fl !== this.lastTick){ this.lastTick = fl; if (this.speed > 0 && this.speed < 10) sfx.tick(); }
+    this.render();
+  }
+  hitRow(row){ this.cells[this.n + this.stopIdx + row - 1].classList.add('hit'); }
+  clearHit(){ this.cells.forEach(c => c.classList.remove('hit')); }
+}
+const reels = [...document.querySelectorAll('.reel')].map((r,i) => new Reel(r, STRIPS[i]));
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  reels.forEach(r => r.update(dt, now));
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.addEventListener('resize', () => reels.forEach(r => r.render()));
+
+/* ===================== マーキー ===================== */
+el.marquee.innerHTML = Array.from({length:16}, () => '<i></i>').join('');
+const lamps = [...el.marquee.children];
+let lampStep = 0;
+setInterval(() => {
+  lampStep++;
+  const party = S.mode !== 'normal';
+  el.marquee.classList.toggle('party', party);
+  lamps.forEach((l,i) => {
+    l.classList.toggle('on', party ? ((i + lampStep) % 3 === 0) : ((i + (lampStep>>1)) % 4 < 2));
+    if (party) l.style.setProperty('--h', (i * 22 + lampStep * 30 + (S.mode === 'zone' ? 200 : 30)) % 360);
+  });
+}, 140);
+['swRed','swBlue','swGold','swHint','swBattle','swFreeze'].forEach((id,k) => {
+  const pat = [[0,1,0,1,0],[1,0,1,0,1],[1,1,1,1,1],[0,1,1,1,0],[1,1,0,1,1],[0,0,1,0,0]][k];
+  $(id).innerHTML = pat.map(v => `<i class="${v?'on':''}"></i>`).join('');
+});
+
+/* ===================== 出題 ===================== */
+const recent = [];
+function weakItems(){ return [...ALL, ...parse(S.custom, 2)].filter(x => { const s = S.words[x.w]; return s && s.m > s.h * .5; }); }
+function poolFor(){
+  if (S.set === 'lv1' || S.set === 'lv2' || S.set === 'lv3') return LV[+S.set.slice(2)];
+  if (S.set === 'custom'){ const c = parse(S.custom, 2); if (c.length >= 4) return c; toast('マイ問題が4問未満のため、全レベル混合で出題します'); }
+  if (S.set === 'weak'){ const w = weakItems(); if (w.length >= 4) return w; toast('苦手な用語がまだ4つ未満です。全レベル混合で出題します'); }
+  const r = Math.random(); return LV[r < DIFF[1].rate ? 1 : r < DIFF[1].rate + DIFF[2].rate ? 2 : 3];
+}
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+function weightOf(x){ const s = S.words[x.w]; if (!s) return 1.2; return Math.max(.35, 1 + 2.2*s.m - .6*s.h); }
+function pickQuestion(){
+  const P = poolFor();
+  let cand = P.filter(x => !recent.includes(x.w));
+  if (!cand.length) cand = P;
+  const tot = cand.reduce((a,x)=>a+weightOf(x),0);
+  let r = Math.random()*tot, item = cand[0];
+  for (const x of cand){ r -= weightOf(x); if (r <= 0){ item = x; break; } }
+  recent.push(item.w); if (recent.length > 10) recent.shift();
+  const en = S.dir === 'en2ja', key = x => en ? x.j : x.w;
+  const src = P.length >= 4 ? P : ALL;
+  const seen = new Set([key(item)]), ds = [];
+  for (const x of shuffle([...src])){ if (ds.length >= 3) break; if (!seen.has(key(x))){ seen.add(key(x)); ds.push(x); } }
+  const opts = shuffle([item, ...ds]);
+  return { item, lv:item.lv, pool:P, prompt: en ? item.w : item.j, opts: opts.map(key), answer: opts.indexOf(item) };
+}
+
+/* ===================== 表示 ===================== */
+let phase = 'idle', Q = null, timerRAF = 0, G = null;
+const quizMode = () => S.play === 'quiz';
+function render(){
+  el.coins.textContent = S.coins;
+  el.cab.classList.toggle('st-at', S.mode === 'at');
+  el.cab.classList.toggle('st-zone', S.mode === 'zone');
+  $('modeChip').textContent = quizMode() ? 'C++問題モード' : 'スロットのみ';
+  document.querySelectorAll('.quizonly').forEach(n => n.hidden = !quizMode());
+  el.slotmsg.hidden = quizMode();
+  const set = (k, kv, v, hot) => { $(k+'k').textContent = kv; $(k+'v').textContent = v; $(k).classList.toggle('hot', !!hot); };
+  if (S.mode === 'normal'){
+    set('m1', 'STATE', S.atWon && S.announced ? 'AT確定' : '通常', S.atWon && S.announced);
+    set('m2', 'G数', S.gcount);
+    set('m3', '天井まで', Math.max(0, TENJO - S.gcount));
+  } else if (S.mode === 'at'){
+    set('m1', 'SET', S.set_, true); set('m2', '残り', S.setG + 'G', true);
+    set('m3', S.stock ? 'STOCK' : '継続率', S.stock ? S.stock : RATES[S.rate] + '%', true);
+  } else {
+    set('m1', 'MOON', S.zoneLeft + 'G', true); set('m2', 'STOCK', S.stock, true); set('m3', '継続率', RATES[S.rate] + '%', true);
+  }
+  const idle = phase === 'idle';
+  el.spin.disabled = !idle;
+  el.spin.classList.remove('refill');
+  const aimGame = S.mode === 'normal' && S.atWon && S.announced;
+  if (phase === 'freeze') el.spin.innerHTML = '……<small>&nbsp;</small>';
+  else if (phase === 'stopwait') el.spin.innerHTML = 'STOP<small>画面のどこを押しても止まる</small>';
+  else if (S.freeSpin) el.spin.innerHTML = 'REPLAY<small>問題なし・コイン不要</small>';
+  else if (idle && S.coins < BET){ el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+200枚もらって続ける</small>'; }
+  else if (aimGame) el.spin.innerHTML = 'SPIN<small>赤7を狙え!</small>';
+  else el.spin.innerHTML = `SPIN<small>${BET}枚${quizMode() ? 'かけて出題' : ''}</small>`;
+  $('stRate').textContent = S.answered ? Math.round(S.correct / S.answered * 100) + '%' : '—';
+  $('stCount').textContent = S.answered;
+  $('stAt').textContent = S.atCount;
+  $('stSet').textContent = S.maxSet;
+}
+function setChoices(opts){
+  choiceBtns.forEach((b,i) => {
+    b.className = 'choice' + (opts ? '' : ' idle');
+    b.disabled = !opts;
+    b.querySelector('.t').textContent = opts ? opts[i] : '—';
+  });
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function msg(html){ if (quizMode()) el.sub.innerHTML = html; else el.slotmsg.innerHTML = html; }
+async function banner(html, cls='', ms=1500){
+  const d = el.banner.firstElementChild;
+  d.className = cls; d.innerHTML = html; el.banner.hidden = false;
+  d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
+  await wait(ms); el.banner.hidden = true;
+}
+function flash(){ el.cab.classList.remove('flash'); void el.cab.offsetWidth; el.cab.classList.add('flash'); }
+
+/* ===================== 進行 ===================== */
+async function spin(){
+  if (phase !== 'idle') return;
+  audio();
+  if (S.freeze) return longFreeze();
+  const free = S.freeSpin;
+  if (!free && S.coins < BET){ S.coins += 200; save(); render(); sfx.up(); toast('コインを200枚補充しました'); return; }
+  phase = 'rolling';
+  if (!free) S.coins -= BET;
+  S.freeSpin = false;
+  const aimGame = S.mode === 'normal' && S.atWon && S.announced;
+  render();
+  el.banner.hidden = true; el.speak.hidden = true; setChoices(null); setStops(false);
+  sfx.lever();
+  reels.forEach((r,i) => setTimeout(() => r.start(), i*90));
+
+  if (!quizMode() || free || aimGame){
+    Q = null;
+    el.qtag.textContent = free ? 'REPLAY' : aimGame ? 'AT確定' : 'SLOT'; el.qtag.className = 'qtag';
+    el.prompt.classList.remove('ja','roll');
+    el.prompt.textContent = free ? 'FREE GAME' : aimGame ? 'AIM 7!' : '';
+    msg(aimGame ? '<span class="hot">赤7を狙え!(4コマ以内で目押し)</span>' : free ? 'リプレイ:問題なし・コイン不要の1G' : '画面のどこかをタップして止めてください');
+    await wait(380);
+    decide(true, 1);
+    return;
+  }
+
+  Q = pickQuestion();
+  el.qtag.textContent = DIFF[Q.lv].label; el.qtag.className = 'qtag lv' + Q.lv;
+  el.sub.textContent = '';
+  el.prompt.classList.add('roll'); el.prompt.classList.toggle('ja', S.dir === 'ja2en');
+  for (let i = 0; i < 8; i++){
+    const x = rnd(Q.pool); el.prompt.textContent = S.dir === 'en2ja' ? x.w : x.j;
+    sfx.roll(); await wait(40 + i*8);
+  }
+  el.prompt.classList.remove('roll');
+  el.prompt.textContent = Q.prompt;
+  const hint = Q.lv === 3 ? '高難度!正解で50%レア役' : S.mode !== 'normal' ? '正解でベル獲得' : (S.dir === 'en2ja' ? '説明を選んでください' : '用語を選んでください');
+  el.sub.innerHTML = Q.lv === 3 ? `<span class="hot">${esc(hint)}</span>` : esc(hint);
+  el.speak.hidden = S.dir !== 'en2ja';
+  setChoices(Q.opts);
+  phase = 'question';
+  render();
+  if (S.speak && S.dir === 'en2ja') speak(Q.item.w);
+  startTimer();
+}
+
+/* ---- ロングフリーズ(中段チェリーの次ゲーム1/2) ---- */
+async function longFreeze(){
+  if (!S.freeSpin && S.coins >= BET) S.coins -= BET;
+  S.freeSpin = false; S.freeze = false;
+  phase = 'freeze'; save(); render();
+  el.banner.hidden = true; el.speak.hidden = true; setChoices(null); setStops(false);
+  if (quizMode()){ el.qtag.textContent = ''; el.prompt.textContent = ''; el.sub.textContent = ''; } else msg('');
+  // 1) レバーを叩いても無反応 → ブラックアウト
+  document.body.classList.add('blackout');
+  await DM.play(() => {}, 2400, 'red');
+  // 2) 鼓動
+  sfx.heart();
+  await DM.play(SC.heart, 2000, 'gold');
+  // 3) リールがゆっくり動き出し、1つずつ赤7で停止
+  document.body.classList.remove('blackout'); document.body.classList.add('freezing');
+  const pat = rnd(PATTERNS.seven);
+  reels.forEach(r => { r.clearHit(); r.state = 'spin'; r.speed = 0; r.target = 3.5; });
+  DM.play(SC.textFn([['?',5,2]], true), 4200, 'gold');
+  await wait(1300);
+  for (let i = 0; i < 3; i++){
+    const r = reels[i], n = r.n, u = ((-r.pos % n) + n) % n;
+    let d = ((u - pat.idx[i]) % n + n) % n; if (d < 1) d += n;
+    await r.stopAt(pat.idx[i], d, 900 + d * 120);
+    await wait(250);
+  }
+  for (const [r,row] of pat.cells) reels[r].hitRow(row);
+  document.body.classList.remove('freezing');
+  // 4) プレミアム告知 → ストック大量でAT開始
+  const n = 5 + Math.floor(Math.random() * 6);
+  flash(); burst(160); sfx.fanfare();
+  await DM.play(SC.textFn([['PREMIUM',1],['FREEZE',9],['STOCK ' + n,17]], true), 2400, 'gold');
+  await banner(`PREMIUM FREEZE<small>ストック ${n}個 獲得!</small>`, '', 2200);
+  if (S.mode === 'normal'){
+    await runEvent({ t:'atStart' });
+    S.rate = Math.max(S.rate, 2); // 継続率80%以上
+  }
+  S.stock += n;
+  sfx.up(); render();
+  await DM.play(SC.textFn([['STOCK',2],['+' + n,10,2]], true), 1500, 'gold');
+  save(); renderWeak();
+  phase = 'idle'; render();
+  el.spin.focus({ preventScroll:true });
+}
+
+function startTimer(){
+  cancelAnimationFrame(timerRAF);
+  el.timer.style.transform = 'scaleX(0)';
+  if (!+S.time) return;
+  const t0 = performance.now(), lim = S.time * 1000;
+  const step = now => {
+    if (phase !== 'question') return;
+    const left = 1 - (now - t0) / lim;
+    el.timer.style.transform = `scaleX(${Math.max(0,left)})`;
+    el.timer.classList.toggle('low', left < .3);
+    if (left <= 0){ answer(-1); return; }
+    timerRAF = requestAnimationFrame(step);
+  };
+  timerRAF = requestAnimationFrame(step);
+}
+
+function answer(i){
+  if (phase !== 'question') return;
+  phase = 'deciding';
+  cancelAnimationFrame(timerRAF);
+  const ok = i === Q.answer, timeout = i === -1;
+  choiceBtns.forEach((b,k) => {
+    b.disabled = true;
+    if (k === Q.answer) b.classList.add('correct'); else if (k === i) b.classList.add('wrong'); else b.classList.add('dim');
+  });
+  const ws = S.words[Q.item.w] || (S.words[Q.item.w] = { m:0, h:0 });
+  if (ok) ws.h++; else ws.m++;
+  S.answered++; if (ok) S.correct++;
+  addHistory(Q.item, ok);
+  const answerText = S.dir === 'en2ja' ? `${Q.item.w} = ${Q.item.j}` : `${Q.item.j} = ${Q.item.w}`;
+  if (ok){ sfx.ok(); el.sub.innerHTML = `<span class="ok">○ 正解</span> ・ ${esc(answerText)} ・ 画面タップで止める`; }
+  else {
+    sfx.ng();
+    el.sub.innerHTML = `<span class="ng">${timeout ? '時間切れ' : '× 不正解'}</span> ・ 正解は ${esc(answerText)}`;
+    if (S.dir === 'ja2en') el.speak.hidden = false;
+    if (S.speak) speak(Q.item.w);
+  }
+  decide(ok, Q.lv);
+}
+
+/* ---- 内部抽選 ---- */
+function decide(ok, lv){
+  const mode = S.mode, events = [];
+  let role = 'none';
+  if (mode === 'normal'){
+    S.gcount++;
+    if (S.atWon && S.announced){
+      role = 'seven'; events.push({ t:'atStart' });
+    } else {
+      if (ok) role = drawRole(lv, false);
+      if (!S.atWon){
+        let p = (S.high ? AT_P.high : AT_P.normal)[role] || 0;
+        if (S.gcount >= TENJO) p = 1;
+        if (chance(p)){
+          S.atWon = true;
+          // 告知ルート:矛盾(一部の初当たり)/ルーレット/対決。中段チェリーは即告知か対決
+          const r = Math.random();
+          if (role === 'mcherry'){ S.route = r < .5 ? 'instant' : 'battle'; S.zencho = 0; }
+          else if (S.gcount >= TENJO){ S.route = 'battle'; S.zencho = 0; }
+          else if (r < .2){ S.route = 'mujun'; S.zencho = 0; }
+          else { S.route = r < .65 ? 'battle' : 'roulette'; S.zencho = rnd([0,1,2,2,3,4,5]); }
+        }
+      }
+      if (HIGH_P[role] && chance(HIGH_P[role])){ S.high = true; S.highG = Math.max(S.highG, 15 + Math.floor(Math.random()*26)); }
+      else if (S.high && --S.highG <= 0){ S.high = false; S.highG = 0; }
+      // 中段チェリーの1/2で次ゲームにロングフリーズ(告知はフリーズで行う)
+      if (role === 'mcherry' && !S.freeze && chance(.5)){ S.freeze = true; S.atWon = true; S.route = 'freeze'; }
+      if (S.freeze){ /* 次ゲームでフリーズ */ }
+      else if (S.atWon && !S.announced){ if (S.zencho <= 0) events.push({ t:'announce', via:S.route }); else S.zencho--; }
+      // ガセの発展(ルーレット・対決で負け)
+      else if (!S.atWon){
+        const rare = !!ROLE[role].rare;
+        const pg = S.high ? (rare ? .15 : .005) : (rare ? .05 : .001);
+        if (chance(pg)) events.push({ t:'gase', via: chance(.55) ? 'battle' : 'roulette' });
+      }
+    }
+  } else if (mode === 'at'){
+    S.setG--;
+    if (ok) role = drawRole(lv, true);
+    let zone = false;
+    if (role === 'cherry'){ if (chance(.25)) events.push({ t:'rateUp' }); else if (chance(.12)) events.push({ t:'stock', n:1 }); if (chance(.05)) zone = true; }
+    if (role === 'chance'){ if (chance(.4)) events.push({ t:'rateUp' }); if (chance(.3)) events.push({ t:'stock', n:1 }); if (chance(.15)) zone = true; }
+    if (role === 'mcherry'){ events.push({ t:'stock', n:2 }); zone = true; if (chance(.5)) S.freeze = true; }
+    if (zone) events.push({ t:'zoneStart' });
+    else if (S.setG <= 0) events.push({ t:'setEnd' });
+  } else if (mode === 'zone'){
+    S.zoneLeft--;
+    if (ok){
+      role = drawRole(lv, true);
+      const n = (chance(lv === 3 ? .6 : lv === 2 ? .45 : .35) ? 1 : 0) + (ROLE[role].rare ? 1 : 0);
+      if (n) events.push({ t:'stock', n }); else if (chance(.2)) events.push({ t:'rateUp' });
+    }
+    if (S.zoneLeft <= 0) events.push({ t:'zoneEnd' });
+  }
+  aim = role === 'seven';
+  // 小役予告:ドットに出た図柄の役が揃う。矛盾したらAT確定
+  let hint = null;
+  if (mode === 'normal' && role !== 'seven'){
+    const ann = events.find(e => e.t === 'announce');
+    const own = role === 'mcherry' ? 'cherry' : role;
+    if (ann && ann.via === 'mujun') hint = rnd(HINTS.filter(h => h !== own));
+    else if (HINTS.includes(own) && chance(ROLE[role].rare ? .45 : .12)) hint = own;
+  }
+  save();
+  G = { role, events, mode, hint, high:S.high, zencho: S.atWon && !S.announced, cand: PATTERNS[role].slice(), fixed:[null,null,null], stopped:[false,false,false], count:0, missed:false };
+  if (hint){ sfx.peek(); DM.play(SC.hint(hint), 1300, 'red'); }
+  phase = 'stopwait';
+  document.body.classList.add('stopwait');
+  setStops(true);
+  render();
+}
+
+/* ---- ストップ:押した位置から最大4コマすべらせて役の出目に止める ---- */
+const MAX_SLIP = 4.4;
+function pressStop(r){
+  if (phase !== 'stopwait' || !G || G.stopped[r]) return;
+  const reel = reels[r];
+  if (reel.state !== 'spin' || reel.speed < SPEED * .6) return;
+  const n = reel.n, u = ((-reel.pos % n) + n) % n;
+  const distTo = t => { let d = ((u - t) % n + n) % n; if (d < .15) d += n; return d; };
+  const within = [], dist = new Map();
+  for (const p of G.cand){ const t = p.idx[r]; if (!dist.has(t)) dist.set(t, distTo(t)); if (dist.get(t) <= MAX_SLIP) within.push(p); }
+  if (!within.length && G.role === 'seven' && !G.missed){ missSeven(); return pressStop(r); }
+  let pick;
+  if (within.length) pick = rnd(within);
+  else { let best = Infinity; for (const p of G.cand){ const d = dist.get(p.idx[r]); if (d < best){ best = d; pick = p; } } }
+  const t = pick.idx[r];
+  G.cand = G.cand.filter(p => p.idx[r] === t);
+  G.fixed[r] = t; G.stopped[r] = true; G.count++;
+  if (G.count === 1){ const f = pickFirst(); G.first = f; if (f) playFirst(f); }
+  stopBtns[r].disabled = true; stopBtns[r].classList.remove('on');
+  reel.stopAt(t, dist.get(t)).then(() => {
+    if (G.stopped.every(Boolean) && reels.every(x => x.state === 'idle') && phase === 'stopwait') finish();
+  });
+}
+function missSeven(){
+  G.missed = true; aim = false;
+  for (const role of ['none','bell','cherry','chance']){
+    const c = PATTERNS[role].filter(p => G.fixed.every((t,i) => t === null || p.idx[i] === t));
+    if (c.length){ G.cand = c; G.role = role; break; }
+  }
+  G.events = G.events.filter(e => e.t !== 'atStart');
+}
+function stopNext(){ const r = G && G.stopped.indexOf(false); if (r >= 0) pressStop(r); }
+
+/* ---- 第1停止のドット演出(通常時・高確時。高確時は少し出にくい) ---- */
+function pickFirst(){
+  if (G.mode !== 'normal' || G.role === 'seven' || G.hint) return null;
+  const rare = !!ROLE[G.role].rare;
+  let p = G.high ? (rare ? .3 : .07) : (rare ? .4 : .1);
+  if (G.zencho) p += .1;
+  return chance(p) ? rnd(['eyes','feather']) : null;
+}
+function playFirst(kind){
+  sfx.peek();
+  DM.play(kind === 'eyes' ? SC.eyes : SC.feather, kind === 'eyes' ? 750 : 900, 'red');
+}
+
+/* ---- 第3停止のドット演出 ---- */
+function pickEffect(){
+  const { role, mode } = G;
+  if (mode !== 'normal' || role === 'seven' || G.missed || G.events.some(e => e.t === 'announce' || e.t === 'gase')) return null;
+  let w; // [なし, 顔出し, 横切り, ホー]
+  if (G.zencho) w = [.15, .2, .3, .35];
+  else if (G.high) w = [.45, .25, .18, .12];
+  else w = [.9, .07, .025, .005];
+  let r = Math.random(), i = 0;
+  for (; i < w.length - 1; i++){ r -= w[i]; if (r < 0) break; }
+  const kind = [null, 'peek', 'fly', 'hoot'][i];
+  const blue = G.high && chance(G.zencho ? .3 : .16); // 青ドットは高確中だけ
+  if (blue && !kind) return { kind:'peek', blue:true };
+  return kind ? { kind, blue } : null;
+}
+async function playEffect(fx){
+  const col = fx.blue ? 'blue' : 'red';
+  if (fx.blue) sfx.blue();
+  if (fx.kind === 'peek'){ sfx.peek(); await DM.play(SC.peek, 1650, col); }
+  if (fx.kind === 'fly'){ sfx.flap(); await DM.play(SC.fly, 1500, col); }
+  if (fx.kind === 'hoot'){ sfx.flap(); setTimeout(() => sfx.hoot(), 650); await DM.play(SC.hoot, 1950, col); }
+}
+
+async function finish(){
+  phase = 'paying';
+  document.body.classList.remove('stopwait');
+  aim = false;
+  const { role, mode } = G;
+  const pat = G.cand[0];
+  for (const [r,row] of pat.cells) reels[r].hitRow(row);
+  const fx = pickEffect();
+  G.fx = fx;
+  const fxP = fx ? playEffect(fx) : null;
+  if (ROLE[role].rare) sfx.rare();
+  if (role !== 'none' && quizMode()){ el.qtag.textContent = ROLE[role].name; el.qtag.className = 'qtag'; }
+  if (!quizMode()) msg(role === 'none' ? '' : esc(ROLE[role].name));
+  const pay = ROLE[role].pay || 0;
+  if (pay){ await countUp(pay); if (mode !== 'normal') S.atGet += pay; }
+  if (fxP) await fxP;
+  if (G.missed){
+    sfx.ng(); msg('<span class="hot">7を取りこぼし…次のゲームでもう一度狙える</span>');
+    await banner('取りこぼし…<small>次のゲームでもう一度7を狙える</small>', 'plain', 1400);
+  }
+  for (const e of G.events) await runEvent(e);
+  if (role === 'replay'){ S.freeSpin = true; msg('<span class="hot">リプレイ!次のゲームは問題なし・コイン不要</span>'); }
+  save();
+  renderWeak();
+  phase = 'idle';
+  render();
+  el.spin.focus({ preventScroll:true });
+}
+
+async function runEvent(e){
+  switch (e.t){
+    case 'announce':
+      if (e.via === 'mujun'){ sfx.blue(); await DM.play(SC.mujun(G.hint), 1700, 'red'); }
+      else if (e.via === 'battle'){ msg('<span class="hot">対決発生!</span>'); sfx.battle(true); await DM.play(SC.battle(true), 4300, 'red'); }
+      else if (e.via === 'roulette'){ msg('<span class="hot">ルーレット発生!</span>'); sfx.roulette(true); await DM.play(SC.roulette(true), 3900, 'red'); }
+      S.announced = true; flash(); sfx.fanfare(); render();
+      await DM.play(SC.fanfare, 2300, 'gold');
+      await banner('AT確定!<small>次のゲームで赤7を狙え</small>', '', 1600);
+      break;
+    case 'gase':
+      msg(`<span class="hot">${e.via === 'battle' ? '対決' : 'ルーレット'}発生!</span>`);
+      if (e.via === 'battle'){ sfx.battle(false); await DM.play(SC.battle(false), 4300, 'red'); }
+      else { sfx.roulette(false); await DM.play(SC.roulette(false), 3900, 'red'); }
+      msg('惜しい…');
+      break;
+    case 'atStart':
+      S.mode = 'at'; S.set_ = 1; S.setG = SET_G; S.rate = drawRate(); S.stock = 0; S.atGet = 0;
+      S.atWon = false; S.announced = false; S.zencho = 0; S.gcount = 0; S.high = false; S.highG = 0; S.atCount++;
+      S.maxSet = Math.max(S.maxSet, 1);
+      flash(); sfx.fanfare(); burst(110); render();
+      await DM.play(SC.textFn([['OWL',1,1],['RUSH',9,2]]), 1800, 'gold');
+      await banner(`OWL RUSH<small>継続率 ${RATES[S.rate]}% ・ 1セット${SET_G}G</small>`, '', 1800);
+      break;
+    case 'rateUp':
+      if (S.rate < 3){ S.rate++; sfx.up(); render(); await DM.play(SC.textFn([['CONT UP',2],[RATES[S.rate] + '%',10,2]], true), 1500, 'gold'); }
+      else await runEvent({ t:'stock', n:1 });
+      break;
+    case 'stock':
+      S.stock += e.n; sfx.up(); render(); if (e.n >= 2) flash();
+      await DM.play(SC.textFn([['STOCK',2],['+' + e.n,10,2]], true), 1300, S.mode === 'zone' ? 'blue' : 'gold');
+      break;
+    case 'zoneStart':
+      S.mode = 'zone'; S.zoneLeft = ZONE_G; flash(); sfx.fanfare(); render();
+      await DM.play(SC.textFn([['MOON',1,1],['TIME',9,2]]), 1600, 'blue');
+      await banner(`MOON TIME<small>${ZONE_G}G ・ 毎ゲーム ストック抽選</small>`, 'zone', 1600);
+      break;
+    case 'zoneEnd':
+      S.mode = 'at'; render();
+      await banner(`MOON TIME終了<small>ストック ${S.stock}</small>`, 'zone', 1400);
+      if (S.setG <= 0) await runEvent({ t:'setEnd' });
+      break;
+    case 'setEnd':
+      if (S.stock > 0){
+        S.stock--; sfx.up();
+        await DM.play(SC.textFn([['STOCK',2],['NEXT!',10,2]], true), 1500, 'gold');
+        await nextSet();
+      } else {
+        const win = chance(RATES[S.rate] / 100);
+        sfx.storm(); setTimeout(() => win ? sfx.fanfare() : sfx.ng(), 1900);
+        await DM.play(SC.storm(win), 2900, 'red');
+        if (win) await nextSet(); else await runEvent({ t:'atEnd' });
+      }
+      break;
+    case 'atEnd':
+      S.mode = 'normal'; S.high = true; S.highG = AFTER_HIGH; render();
+      await banner(`OWL RUSH終了<small>${S.set_}セット ・ ${S.atGet}枚獲得</small>`, 'plain', 2300);
+      break;
+  }
+}
+async function nextSet(){
+  S.set_++; S.setG = SET_G; S.maxSet = Math.max(S.maxSet, S.set_); flash(); render();
+  await banner(`SET ${S.set_}<small>継続率 ${RATES[S.rate]}%</small>`, '', 1300);
+}
+
+async function countUp(pay){
+  for (let i = 0; i < pay; i++){ S.coins++; el.coins.textContent = S.coins; if (i % 2 === 0) sfx.coin(); await wait(28); }
+}
+
+/* ===================== 読み上げ ===================== */
+function speak(word){
+  try {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(word); u.lang = 'en-US'; u.rate = .9;
+    const vs = speechSynthesis.getVoices();
+    const v = vs.find(v => /^en(-|_)US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+/* ===================== 履歴・苦手 ===================== */
+const history = [];
+function addHistory(item, ok){
+  history.unshift({ item, ok }); if (history.length > 8) history.pop();
+  el.hist.innerHTML = history.map(h => `<li><span class="mk ${h.ok?'ok':'ng'}">${h.ok?'○':'×'}</span><span class="w"><b>${esc(h.item.w)}</b><span>${esc(h.item.j)}</span><i>Lv.${h.item.lv}</i></span><button class="mini" type="button" data-say="${esc(h.item.w)}">発音</button></li>`).join('');
+  el.histEmpty.hidden = history.length > 0;
+}
+function renderWeak(){
+  const all = new Map([...ALL, ...parse(S.custom, 2)].map(x => [x.w, x]));
+  const list = Object.entries(S.words).filter(([w,s]) => s.m > 0 && all.has(w))
+    .sort((a,b) => (b[1].m - b[1].h*.5) - (a[1].m - a[1].h*.5)).slice(0, 8);
+  el.weak.innerHTML = list.map(([w,s]) => `<li><span class="mk ng">×</span><span class="w"><b>${esc(w)}</b><span>${esc(all.get(w).j)}</span></span><span><span class="cnt">${s.m}回</span><button class="mini" type="button" data-say="${esc(w)}">発音</button></span></li>`).join('');
+  el.weakEmpty.hidden = list.length > 0;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) speak(b.dataset.say); });
+
+/* ===================== 役一覧 ===================== */
+const ex = (a, midFirst) => `<span class="ex">${a.map((s,i) => `<span class="${midFirst && i === 0 ? 'mid' : ''}">${s ? SYMHTML[s] : ''}</span>`).join('')}</span>`;
+$('roles').innerHTML = [
+  [ex(['replay','replay','replay']), 'リプレイ', '次のゲームは問題なし・コイン不要', 'FREE'],
+  [ex(['bell','bell','bell']), 'ベル', '9枚', ''],
+  [ex(['cherry','','']), 'チェリー', '左リール上段・下段にチェリー', '高確/AT'],
+  [ex(['replay','replay','bell']), 'チャンス目', '中段にリプレイ・リプレイ・ベル', '高確/AT'],
+  [ex(['cherry','',''], true), '中段チェリー', '左リール中段にチェリー。次ゲーム1/2でロングフリーズ', 'AT確定'],
+  [ex(['seven','seven','seven']), '赤7揃い', 'AT確定後に目押しで揃えるとAT開始', 'AT'],
+].map(([e,n,d,p]) => `${e}<span class="nm">${n}<small>${d}</small></span><span class="exp">${p}</span>`).join('');
+
+/* ===================== コイン吹雪 ===================== */
+const fxc = $('fx'), cx2 = fxc.getContext('2d');
+let parts = [], fxOn = false;
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sizeFx(){ const d = window.devicePixelRatio || 1; fxc.width = innerWidth*d; fxc.height = innerHeight*d; cx2.setTransform(d,0,0,d,0,0); }
+sizeFx(); addEventListener('resize', sizeFx);
+function burst(n){
+  if (reduce) return;
+  const r = el.cab.getBoundingClientRect();
+  for (let i=0;i<n;i++) parts.push({ x:r.left + r.width/2, y:r.top + r.height*.3, vx:(Math.random()-.5)*14, vy:-Math.random()*15-4, r:5+Math.random()*6, a:Math.random()*6, va:(Math.random()-.5)*.4 });
+  if (!fxOn){ fxOn = true; requestAnimationFrame(fxLoop); }
+}
+function fxLoop(){
+  cx2.clearRect(0,0,innerWidth,innerHeight);
+  parts = parts.filter(p => p.y < innerHeight + 30);
+  for (const p of parts){
+    p.vy += .45; p.x += p.vx; p.y += p.vy; p.a += p.va;
+    const w = Math.abs(Math.cos(p.a)) * p.r;
+    cx2.fillStyle = '#f7dd95'; cx2.beginPath(); cx2.ellipse(p.x, p.y, w + .5, p.r, 0, 0, Math.PI*2); cx2.fill();
+    cx2.fillStyle = '#b07d22'; cx2.beginPath(); cx2.ellipse(p.x, p.y, (w + .5)*.6, p.r*.6, 0, 0, Math.PI*2); cx2.fill();
+  }
+  if (parts.length) requestAnimationFrame(fxLoop); else { fxOn = false; cx2.clearRect(0,0,innerWidth,innerHeight); }
+}
+
+/* ===================== トースト ===================== */
+let toastT = 0;
+function toast(m){ const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+
+/* ===================== 設定 ===================== */
+const ov = $('settings');
+let resetArmed = false;
+function openSettings(){
+  $('playQuiz').checked = S.play === 'quiz'; $('playSlot').checked = S.play === 'slot';
+  $('dirEn').checked = S.dir === 'en2ja'; $('dirJa').checked = S.dir === 'ja2en';
+  $('setSel').value = S.set; $('timeSel').value = String(S.time);
+  $('soundChk').checked = S.sound; $('speakChk').checked = S.speak;
+  $('customTxt').value = S.custom;
+  resetArmed = false; $('resetBtn').classList.remove('armed'); $('resetBtn').textContent = 'データをリセット';
+  ov.hidden = false; $('closeSettings').focus();
+}
+function closeSettings(){
+  S.play = $('playSlot').checked ? 'slot' : 'quiz';
+  S.dir = $('dirJa').checked ? 'ja2en' : 'en2ja';
+  S.set = $('setSel').value; S.time = +$('timeSel').value;
+  S.sound = $('soundChk').checked; S.speak = $('speakChk').checked;
+  S.custom = $('customTxt').value;
+  if (S.set === 'custom' && parse(S.custom, 2).length < 4) toast('マイ問題は4問以上登録してください');
+  save(); renderWeak(); render(); ov.hidden = true;
+}
+$('resetBtn').addEventListener('click', () => {
+  if (!resetArmed){ resetArmed = true; $('resetBtn').classList.add('armed'); $('resetBtn').textContent = 'もう一度押すとリセット'; return; }
+  const keep = { play:S.play, dir:S.dir, set:S.set, time:S.time, sound:S.sound, speak:S.speak, custom:S.custom };
+  S = { ...DEF, ...keep, words:{} }; history.length = 0; el.hist.innerHTML = ''; el.histEmpty.hidden = false;
+  save(); renderWeak(); render(); ov.hidden = true; toast('データをリセットしました');
+});
+$('openSettings').addEventListener('click', () => { if (phase === 'idle') openSettings(); else toast('回転中は設定を開けません'); });
+$('closeSettings').addEventListener('click', closeSettings);
+ov.addEventListener('click', e => { if (e.target === ov) closeSettings(); });
+
+/* ===================== 入力 ===================== */
+el.spin.addEventListener('click', spin);
+choiceBtns.forEach(b => b.addEventListener('click', e => { e.stopPropagation(); answer(+b.dataset.i); })); // 回答のタップでリールが止まらないように
+stopBtns.forEach(b => b.addEventListener('click', () => pressStop(+b.dataset.r)));
+// 画面のどこを押しても、左のリールから順に止まる(設定・発音ボタンなどは除く)
+document.addEventListener('click', e => {
+  if (phase !== 'stopwait' || !ov.hidden) return;
+  if (e.target.closest('.stopb, #openSettings, [data-say], .qspeak, a, input, select, textarea, label, .overlay')) return;
+  stopNext();
+});
+el.speak.addEventListener('click', () => Q && speak(Q.item.w));
+document.addEventListener('keydown', e => {
+  if (!ov.hidden){ if (e.key === 'Escape') closeSettings(); return; }
+  if (e.target.closest && e.target.closest('textarea,select,input')) return;
+  if (phase === 'stopwait'){
+    if (e.code === 'Space' || e.key === 'Enter'){ e.preventDefault(); stopNext(); }
+    else if (/^[1-3]$/.test(e.key)) pressStop(+e.key - 1);
+    else if (e.key === 'ArrowLeft') pressStop(0); else if (e.key === 'ArrowDown') pressStop(1); else if (e.key === 'ArrowRight') pressStop(2);
+    return;
+  }
+  if ((e.code === 'Space' || e.key === 'Enter') && phase === 'idle'){ e.preventDefault(); spin(); }
+  else if (e.code === 'Space') e.preventDefault();
+  else if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
+  else if ((e.key === 's' || e.key === 'S') && Q) speak(Q.item.w);
+});
+
+// テスト用フック
+window.__slot = { reels, G: () => G, idx: () => reels.map(r => r.stopIdx), Q: () => Q, S: () => S, setS: o => { Object.assign(S, o); render(); }, PATTERNS, classify, DM, SC };
+
+renderWeak(); render();
+})();
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@ LEDドット演出で一喜一憂できるAT型スロット。英単語の4択�
 
 **ゲームフロー:** https://hakura9.github.io/Slot_English/flow.html
 
+**C++スロット(C++・Win32 APIの用語クイズ版):** https://hakura9.github.io/Slot_English/cpp.html
+
 ## 遊び方
 1. **SPIN**(3枚)→(英単語モードなら4択に回答)→ **STOPボタン**で3つのリールを止めます。
 2. 通常時は内部で **通常 / 高確** の2状態。チェリー・チャンス目で高確に移行しやすく、ATは主に高確中のレア役から当選します。
