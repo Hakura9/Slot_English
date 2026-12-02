@@ -32,6 +32,9 @@
 html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body.stopwait{cursor:pointer;-webkit-user-select:none;user-select:none}
 body.stopwait button:disabled{pointer-events:none}
+body.blackout .cabinet::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#000;opacity:.96;z-index:4}
+body.blackout .dotframe{z-index:5}
+body.freezing .cabinet{filter:brightness(.55) saturate(.6);transition:filter 1.2s}
 body{
   margin:0;background:radial-gradient(1200px 600px at 30% -10%,var(--wall-2),transparent 70%),var(--wall);
   color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.6;
@@ -342,6 +345,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
         <li><span class="sw blue" id="swBlue"></span><span><b>青ドットなら高確確定。</b>赤ドットは通常・高確どちらでも出る。</span></li>
         <li><span class="sw red" id="swHint"></span><span><b>小役予告:</b>ドットに出たリプレイ・ベル・チェリー・星(チャンス目)の役が揃う。<b>違う役が揃ったら矛盾でAT確定!</b></span></li>
         <li><span class="sw red" id="swBattle"></span><span><b>ルーレット・対決</b>に発展したら大チャンス。勝てばAT、負けたら残念。</span></li>
+        <li><span class="sw gold" id="swFreeze"></span><span><b>ロングフリーズ:</b>中段チェリーの次ゲーム1/2で画面がブラックアウト。赤7が揃い、<b>ストック5〜10個+継続率80%以上</b>でAT開始(AT中なら+5〜10個)。</span></li>
         <li><span class="sw gold" id="swGold"></span><span><b>金ドットの「GET!」でAT確定。</b>次のゲームで赤7を狙え(目押し)。</span></li>
       </ul>
     </section>
@@ -839,7 +843,7 @@ const KEY = 'wordslot.v3';
 const DEF = { coins:200, answered:0, correct:0, atCount:0, maxSet:0,
   play:'quiz', dir:'en2ja', set:'mix', time:10, sound:true, speak:true, custom:'', words:{},
   mode:'normal', high:false, highG:0, gcount:0, atWon:false, zencho:0, announced:false, route:'battle',
-  set_:0, setG:0, rate:0, stock:0, zoneLeft:0, atGet:0, freeSpin:false };
+  set_:0, setG:0, rate:0, stock:0, zoneLeft:0, atGet:0, freeSpin:false, freeze:false };
 let S = { ...DEF };
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = { ...DEF, ...d, words: d.words || {} }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -877,6 +881,7 @@ const sfx = {
   fanfare(){ [523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>tone(f,.16,'triangle',.07,i*.11)); },
   up(){ [880,1175,1568,2093].forEach((f,i)=>tone(f,.1,'square',.045,i*.06)); },
   storm(){ tone(120,1.6,'sawtooth',.03,0,60); },
+  heart(){ for (let i=0;i<3;i++){ tone(60,.12,'sine',.2,i*.65); tone(55,.12,'sine',.16,i*.65+.24); } },
   battle(win){ tone(220,.15,'square',.05); tone(220,.15,'square',.05,.25); for (let i=0;i<5;i++) tone(150+i*30,.08,'sawtooth',.04,.9+i*.45); setTimeout(() => win ? null : tone(160,.5,'sawtooth',.05,0,80), 3300); },
   roulette(win){ for (let i=0;i<24;i++) tone(1200,.02,'square',.02, Math.pow(i/24,1.6)*2.6); setTimeout(() => win ? null : tone(160,.5,'sawtooth',.05,0,80), 3200); },
   coin(){ tone(2093,.05,'square',.022); },
@@ -1043,6 +1048,10 @@ const SC = {
   textFn(lines, blink=false){
     return (t, d) => { if (blink && Math.floor(t/220) % 2) return; lines.forEach(([s,y,sc]) => d.center(s, y, sc || 1)); };
   },
+  heart(t, d){ // フリーズ:鼓動
+    const beat = (t % 650) < 160 || ((t % 650) > 240 && (t % 650) < 360);
+    if (beat){ d.center('?', 1, 3); d.frame(); }
+  },
   hint(sym){ // 小役予告:図柄を表示
     return (t, d) => {
       if (t < 300){ if (Math.floor(t/80) % 2) d.center('?', 5, 2); return; }
@@ -1139,10 +1148,10 @@ class Reel {
     this.el.classList.toggle('blur', this.speed > 12 && !aim);
   }
   start(){ this.state = 'spin'; this.target = SPEED; this.clearHit(); }
-  stopAt(idx, dist){
+  stopAt(idx, dist, ms){
     return new Promise(res => {
       this.stopIdx = idx; this.goal = this.pos + dist; this.p0 = this.pos;
-      this.e0 = performance.now(); this.ed = Math.min(.3, Math.max(.07, 1.6 * dist / Math.max(this.speed, 4))) * 1000;
+      this.e0 = performance.now(); this.ed = ms || Math.min(.3, Math.max(.07, 1.6 * dist / Math.max(this.speed, 4))) * 1000;
       this.resolve = res; this.state = 'ease';
     });
   }
@@ -1191,8 +1200,8 @@ setInterval(() => {
     if (party) l.style.setProperty('--h', (i * 22 + lampStep * 30 + (S.mode === 'zone' ? 200 : 30)) % 360);
   });
 }, 140);
-['swRed','swBlue','swGold','swHint','swBattle'].forEach((id,k) => {
-  const pat = [[0,1,0,1,0],[1,0,1,0,1],[1,1,1,1,1],[0,1,1,1,0],[1,1,0,1,1]][k];
+['swRed','swBlue','swGold','swHint','swBattle','swFreeze'].forEach((id,k) => {
+  const pat = [[0,1,0,1,0],[1,0,1,0,1],[1,1,1,1,1],[0,1,1,1,0],[1,1,0,1,1],[0,0,1,0,0]][k];
   $(id).innerHTML = pat.map(v => `<i class="${v?'on':''}"></i>`).join('');
 });
 
@@ -1248,7 +1257,8 @@ function render(){
   el.spin.disabled = !idle;
   el.spin.classList.remove('refill');
   const aimGame = S.mode === 'normal' && S.atWon && S.announced;
-  if (phase === 'stopwait') el.spin.innerHTML = 'STOP<small>画面のどこを押しても止まる</small>';
+  if (phase === 'freeze') el.spin.innerHTML = '……<small>&nbsp;</small>';
+  else if (phase === 'stopwait') el.spin.innerHTML = 'STOP<small>画面のどこを押しても止まる</small>';
   else if (S.freeSpin) el.spin.innerHTML = 'REPLAY<small>問題なし・コイン不要</small>';
   else if (idle && S.coins < BET){ el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+200枚もらって続ける</small>'; }
   else if (aimGame) el.spin.innerHTML = 'SPIN<small>赤7を狙え!</small>';
@@ -1280,6 +1290,7 @@ function flash(){ el.cab.classList.remove('flash'); void el.cab.offsetWidth; el.
 async function spin(){
   if (phase !== 'idle') return;
   audio();
+  if (S.freeze) return longFreeze();
   const free = S.freeSpin;
   if (!free && S.coins < BET){ S.coins += 200; save(); render(); sfx.up(); toast('コインを200枚補充しました'); return; }
   phase = 'rolling';
@@ -1320,6 +1331,50 @@ async function spin(){
   render();
   if (S.speak && S.dir === 'en2ja') speak(Q.item.w);
   startTimer();
+}
+
+/* ---- ロングフリーズ(中段チェリーの次ゲーム1/2) ---- */
+async function longFreeze(){
+  if (!S.freeSpin && S.coins >= BET) S.coins -= BET;
+  S.freeSpin = false; S.freeze = false;
+  phase = 'freeze'; save(); render();
+  el.banner.hidden = true; el.speak.hidden = true; setChoices(null); setStops(false);
+  if (quizMode()){ el.qtag.textContent = ''; el.prompt.textContent = ''; el.sub.textContent = ''; } else msg('');
+  // 1) レバーを叩いても無反応 → ブラックアウト
+  document.body.classList.add('blackout');
+  await DM.play(() => {}, 2400, 'red');
+  // 2) 鼓動
+  sfx.heart();
+  await DM.play(SC.heart, 2000, 'gold');
+  // 3) リールがゆっくり動き出し、1つずつ赤7で停止
+  document.body.classList.remove('blackout'); document.body.classList.add('freezing');
+  const pat = rnd(PATTERNS.seven);
+  reels.forEach(r => { r.clearHit(); r.state = 'spin'; r.speed = 0; r.target = 3.5; });
+  DM.play(SC.textFn([['?',5,2]], true), 4200, 'gold');
+  await wait(1300);
+  for (let i = 0; i < 3; i++){
+    const r = reels[i], n = r.n, u = ((-r.pos % n) + n) % n;
+    let d = ((u - pat.idx[i]) % n + n) % n; if (d < 1) d += n;
+    await r.stopAt(pat.idx[i], d, 900 + d * 120);
+    await wait(250);
+  }
+  for (const [r,row] of pat.cells) reels[r].hitRow(row);
+  document.body.classList.remove('freezing');
+  // 4) プレミアム告知 → ストック大量でAT開始
+  const n = 5 + Math.floor(Math.random() * 6);
+  flash(); burst(160); sfx.fanfare();
+  await DM.play(SC.textFn([['PREMIUM',1],['FREEZE',9],['STOCK ' + n,17]], true), 2400, 'gold');
+  await banner(`PREMIUM FREEZE<small>ストック ${n}個 獲得!</small>`, '', 2200);
+  if (S.mode === 'normal'){
+    await runEvent({ t:'atStart' });
+    S.rate = Math.max(S.rate, 2); // 継続率80%以上
+  }
+  S.stock += n;
+  sfx.up(); render();
+  await DM.play(SC.textFn([['STOCK',2],['+' + n,10,2]], true), 1500, 'gold');
+  save(); renderWeak();
+  phase = 'idle'; render();
+  el.spin.focus({ preventScroll:true });
 }
 
 function startTimer(){
@@ -1387,7 +1442,10 @@ function decide(ok, lv){
       }
       if (HIGH_P[role] && chance(HIGH_P[role])){ S.high = true; S.highG = Math.max(S.highG, 15 + Math.floor(Math.random()*26)); }
       else if (S.high && --S.highG <= 0){ S.high = false; S.highG = 0; }
-      if (S.atWon && !S.announced){ if (S.zencho <= 0) events.push({ t:'announce', via:S.route }); else S.zencho--; }
+      // 中段チェリーの1/2で次ゲームにロングフリーズ(告知はフリーズで行う)
+      if (role === 'mcherry' && !S.freeze && chance(.5)){ S.freeze = true; S.atWon = true; S.route = 'freeze'; }
+      if (S.freeze){ /* 次ゲームでフリーズ */ }
+      else if (S.atWon && !S.announced){ if (S.zencho <= 0) events.push({ t:'announce', via:S.route }); else S.zencho--; }
       // ガセの発展(ルーレット・対決で負け)
       else if (!S.atWon){
         const rare = !!ROLE[role].rare;
@@ -1401,7 +1459,7 @@ function decide(ok, lv){
     let zone = false;
     if (role === 'cherry'){ if (chance(.25)) events.push({ t:'rateUp' }); else if (chance(.12)) events.push({ t:'stock', n:1 }); if (chance(.05)) zone = true; }
     if (role === 'chance'){ if (chance(.4)) events.push({ t:'rateUp' }); if (chance(.3)) events.push({ t:'stock', n:1 }); if (chance(.15)) zone = true; }
-    if (role === 'mcherry'){ events.push({ t:'stock', n:2 }); zone = true; }
+    if (role === 'mcherry'){ events.push({ t:'stock', n:2 }); zone = true; if (chance(.5)) S.freeze = true; }
     if (zone) events.push({ t:'zoneStart' });
     else if (S.setG <= 0) events.push({ t:'setEnd' });
   } else if (mode === 'zone'){
@@ -1634,7 +1692,7 @@ $('roles').innerHTML = [
   [ex(['bell','bell','bell']), 'ベル', '9枚', ''],
   [ex(['cherry','','']), 'チェリー', '左リール上段・下段にチェリー', '高確/AT'],
   [ex(['replay','replay','bell']), 'チャンス目', '中段にリプレイ・リプレイ・ベル', '高確/AT'],
-  [ex(['cherry','',''], true), '中段チェリー', '左リール中段にチェリー', 'AT確定'],
+  [ex(['cherry','',''], true), '中段チェリー', '左リール中段にチェリー。次ゲーム1/2でロングフリーズ', 'AT確定'],
   [ex(['seven','seven','seven']), '赤7揃い', 'AT確定後に目押しで揃えるとAT開始', 'AT'],
 ].map(([e,n,d,p]) => `${e}<span class="nm">${n}<small>${d}</small></span><span class="exp">${p}</span>`).join('');
 
