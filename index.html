@@ -105,6 +105,12 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .reach span{animation:zoom .5s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes zoom{from{transform:scale(2.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
 
+.stops{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 13px}
+.stopb{justify-self:center;width:min(100%,96px);aspect-ratio:2/1;max-width:100%;border:0;border-radius:999px;font-family:var(--f-display);font-size:15px;letter-spacing:.1em;color:#5a1a1a;background:radial-gradient(ellipse at 50% 30%,#6a4a4a,#3a2222);box-shadow:0 5px 0 #1a0a0a,inset 0 2px 0 rgba(255,255,255,.15);transition:transform .05s,box-shadow .05s,background .2s}
+.stopb.on{color:#fff;background:radial-gradient(ellipse at 50% 30%,#ff8a8a,#e0202c 60%,#9a0f18);box-shadow:0 5px 0 #5c0810,0 0 16px rgba(255,60,70,.7),inset 0 2px 0 rgba(255,255,255,.45);animation:pulse 1s ease-in-out infinite alternate}
+.stopb.on:active{transform:translateY(4px);box-shadow:0 1px 0 #5c0810}
+.stopb:disabled{cursor:default}
+@keyframes pulse{to{box-shadow:0 5px 0 #5c0810,0 0 26px rgba(255,60,70,.95),inset 0 2px 0 rgba(255,255,255,.45)}}
 .meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .meter{background:#140709;border:1px solid var(--line);border-radius:10px;padding:4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
 .meter span{font-size:11px;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
@@ -220,6 +226,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
 @media (prefers-reduced-motion:reduce){
   .cell.hit,.lcd[data-lamp="rainbow"],.cabinet.flash,.reach span,.banner div{animation:none}
   .strip.blur{filter:none}
+  .stopb.on{animation:none}
 }
 </style>
 
@@ -257,6 +264,12 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
       <div class="reach" id="reach" hidden><span id="reachTxt">リーチ!</span></div>
     </div>
 
+    <div class="stops" id="stops">
+      <button class="stopb" type="button" data-r="0" disabled aria-label="左リールを止める">STOP</button>
+      <button class="stopb" type="button" data-r="1" disabled aria-label="中リールを止める">STOP</button>
+      <button class="stopb" type="button" data-r="2" disabled aria-label="右リールを止める">STOP</button>
+    </div>
+
     <div class="meters">
       <div class="meter" id="stM"><span>STATE</span><b id="stV">通常</b></div>
       <div class="meter" id="gM"><span>残りG</span><b id="gV">—</b></div>
@@ -271,7 +284,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
     </div>
 
     <button class="spin" id="spinBtn" type="button">SPIN<small>3枚かけて出題</small></button>
-    <p class="keys"><kbd>Space</kbd> スピン ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>S</kbd> 発音</p>
+    <p class="keys"><kbd>Space</kbd> スピン/順にストップ ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>1</kbd>〜<kbd>3</kbd> ストップ ・ <kbd>S</kbd> 発音</p>
 
     <div class="banner" id="banner" hidden><div></div></div>
   </section>
@@ -280,7 +293,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
     <section class="panel">
       <h2>ゲームの流れ</h2>
       <ul class="flow">
-        <li><span class="st n">通常</span><p>1回3枚。正解すると小役が揃い、<b>レア役</b>なら<b>ボーナス抽選</b>。当選すると数ゲームの前兆を経て、正解でBARが揃いボーナス開始。</p></li>
+        <li><span class="st n">通常</span><p>1回3枚。答えたら<b>STOPボタン</b>で3つのリールを止める。正解すると小役が揃い(リプレイなら次は問題なし)、<b>レア役</b>なら<b>ボーナス抽選</b>。当選すると数ゲームの前兆を経て、正解でBARが揃いボーナス開始。</p></li>
         <li><span class="st b">BONUS</span><p>10ゲーム(コイン不要)。正解ごとに<b>7揃い</b>を抽選し、1回でも揃えば<b>RUSH確定</b>。2回目以降の7揃いはRUSHのゲーム数ストック。</p></li>
         <li><span class="st r">LEXICON RUSH</span><p>20G〜。正解で毎回払い出し。レア役で<b>ゲーム数上乗せ</b>、強チェリー・チャンス目なら特化ゾーンや7揃い(+50G)も。</p></li>
         <li><span class="st z">SPELL BURST</span><p>上乗せ特化ゾーン(5G〜)。<b>正解するたび必ず上乗せ</b>。難しい問題ほど上乗せ量が大きく、ゲーム数が増えることも。</p></li>
@@ -290,7 +303,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
     <section class="panel">
       <h2>役と出目</h2>
       <div class="roles" id="roles"></div>
-      <p class="note">有効ラインは中段・上段・下段・斜め2本の5ライン。チェリーは左リールに止まれば成立。</p>
+      <p class="note">有効ラインは中段・上段・下段・斜め2本の5ライン。チェリーは左リールに止まれば成立。リールは押した位置から最大4コマすべって役の出目に止まります(BAR・7は届かないとき大きくすべります)。</p>
     </section>
 
     <section class="panel">
@@ -534,7 +547,7 @@ const STRIPS = [
 const LINES = [[1,1,1],[0,0,0],[2,2,2],[0,1,2],[2,1,0]];
 const ROLE = {
   none:   { name:'ハズレ' },
-  replay: { name:'リプレイ', pay:{ normal:3, bonus:8, rush:8, zone:8 } },
+  replay: { name:'リプレイ', pay:{ normal:0, bonus:0, rush:0, zone:0 } },
   bell:   { name:'ベル', pay:{ normal:9, bonus:12, rush:10, zone:10 } },
   wcherry:{ name:'弱チェリー', rare:true, pay:{ normal:4, bonus:12, rush:10, zone:10 } },
   suika:  { name:'スイカ', rare:true, pay:{ normal:6, bonus:12, rush:10, zone:10 } },
@@ -591,7 +604,7 @@ const KEY = 'wordslot.v2';
 const DEF = { coins:150, answered:0, correct:0, bonusCount:0, rushCount:0,
   dir:'en2ja', set:'mix', time:10, sound:true, speak:true, custom:'', words:{},
   mode:'normal', pending:false, zencho:0, announced:false, bonusLeft:0, rushFlag:false, stock:0,
-  games:0, zoneLeft:0, zoneTotal:0, cycle:0 };
+  games:0, zoneLeft:0, zoneTotal:0, cycle:0, freeSpin:false };
 let S = { ...DEF };
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = { ...DEF, ...d, words: d.words || {} }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -603,6 +616,8 @@ const el = { coins:$('coins'), prompt:$('prompt'), sub:$('sub'), lcd:$('lcd'), t
   stV:$('stV'), gV:$('gV'), gM:$('gM'), getV:$('getV'), getM:$('getM'),
   hist:$('history'), histEmpty:$('historyEmpty'), weak:$('weak'), weakEmpty:$('weakEmpty'), marquee:$('marquee') };
 const choiceBtns = [...document.querySelectorAll('.choice')];
+const stopBtns = [...document.querySelectorAll('.stopb')];
+function setStops(on){ stopBtns.forEach(b => { b.disabled = !on; b.classList.toggle('on', on); }); }
 
 /* ===================== 効果音 ===================== */
 let AC = null;
@@ -663,7 +678,13 @@ class Reel {
     this.el.classList.toggle('blur', this.speed > 12);
   }
   start(){ this.state = 'spin'; this.target = SPEED; this.clearHit(); }
-  slow(v){ this.target = v; }
+  stopAt(idx, dist){
+    return new Promise(res => {
+      this.stopIdx = idx; this.goal = this.pos + dist; this.p0 = this.pos;
+      this.e0 = performance.now(); this.ed = Math.min(.9, Math.max(.16, K * dist / Math.max(this.speed, 4))) * 1000;
+      this.resolve = res; this.state = 'ease';
+    });
+  }
   stop(idx){
     return new Promise(res => {
       const n = this.n, v = Math.max(this.speed, 2);
@@ -769,7 +790,9 @@ function render(){
   const idle = phase === 'idle';
   el.spin.disabled = !idle;
   el.spin.classList.remove('refill');
-  if (S.mode === 'normal'){
+  if (S.freeSpin && phase !== 'stopwait'){ el.spin.innerHTML = 'REPLAY<small>問題なし・コイン不要で1G</small>'; }
+  else if (phase === 'stopwait'){ el.spin.innerHTML = 'STOP<small>ボタンでリールを止めてください</small>'; }
+  else if (S.mode === 'normal'){
     if (idle && S.coins < BET){ el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+150枚もらって続ける</small>'; }
     else el.spin.innerHTML = `SPIN<small>${BET}枚かけて出題</small>`;
   } else if (S.mode === 'bonus') el.spin.innerHTML = `BONUS<small>残り${S.bonusLeft}G ・ コイン不要</small>`;
@@ -804,16 +827,28 @@ function flash(){ el.cab.classList.remove('flash'); void el.cab.offsetWidth; el.
 async function spin(){
   if (phase !== 'idle') return;
   audio();
-  if (S.mode === 'normal' && S.coins < BET){ S.coins += 150; save(); render(); sfx.uwa(); toast('コインを150枚補充しました'); return; }
+  const free = S.freeSpin;
+  if (S.mode === 'normal' && !free && S.coins < BET){ S.coins += 150; save(); render(); sfx.uwa(); toast('コインを150枚補充しました'); return; }
   phase = 'rolling';
-  if (S.mode === 'normal') S.coins -= BET;
+  if (S.mode === 'normal' && !free) S.coins -= BET;
+  S.freeSpin = false;
   render();
   el.reach.hidden = true; el.banner.hidden = true;
-  el.speak.hidden = true; setChoices(null);
-  // 前兆中・確定後はランプで示唆
+  el.speak.hidden = true; setChoices(null); setStops(false);
   el.lcd.dataset.lamp = (S.mode === 'normal' && S.pending) ? (S.zencho > 0 ? rnd(['blue','green','red']) : 'rainbow') : '';
   sfx.lever();
   reels.forEach((r,i) => setTimeout(() => r.start(), i*90));
+
+  if (free){
+    Q = null;
+    el.tag.textContent = 'REPLAY'; el.tag.className = 'lcd-tag';
+    el.prompt.classList.remove('ja','roll');
+    el.prompt.textContent = 'FREE GAME';
+    el.sub.textContent = 'リプレイ:このゲームは問題なし・コイン不要';
+    await wait(450);
+    decide(true, 1);
+    return;
+  }
 
   Q = pickQuestion();
   el.tag.textContent = DIFF[Q.lv].label;
@@ -829,7 +864,7 @@ async function spin(){
   el.prompt.classList.remove('roll');
   el.prompt.textContent = Q.prompt;
   let hint = S.dir === 'en2ja' ? '意味を選んでください' : '英単語を選んでください';
-  if (S.mode === 'normal' && S.pending && S.zencho === 0) hint = 'ボーナス確定中!正解でBARを揃えよう';
+  if (S.mode === 'normal' && S.pending && S.zencho === 0 && S.announced) hint = 'ボーナス確定中!正解してBARを揃えよう';
   else if (S.mode === 'normal' && S.pending) hint = '…何かが起こりそうな予感';
   else if (Q.lv === 3) hint = '高難度!正解でレア役のチャンス';
   el.sub.innerHTML = (Q.lv === 3 || S.pending) ? `<span class="hot">${esc(hint)}</span>` : esc(hint);
@@ -860,17 +895,15 @@ function startTimer(){
 
 async function answer(i){
   if (phase !== 'question') return;
-  phase = 'stopping';
+  phase = 'deciding';
   cancelAnimationFrame(timerRAF);
-  const ok = i === Q.answer, timeout = i === -1, lv = Q.lv, mode = S.mode;
+  const ok = i === Q.answer, timeout = i === -1;
   choiceBtns.forEach((b,k) => {
     b.disabled = true;
     if (k === Q.answer) b.classList.add('correct');
     else if (k === i) b.classList.add('wrong');
     else b.classList.add('dim');
   });
-
-  // 成績
   const ws = S.words[Q.item.w] || (S.words[Q.item.w] = { m:0, h:0 });
   if (ok) ws.h++; else ws.m++;
   S.answered++; if (ok) S.correct++;
@@ -882,11 +915,17 @@ async function answer(i){
     el.sub.innerHTML = `<span class="ng">${timeout ? '時間切れ' : '× 不正解'}</span> ・ 正解は ${esc(answerText)}`;
     if (S.dir === 'ja2en') el.speak.hidden = false;
     if (S.speak) speak(Q.item.w);
+    el.tag.textContent = timeout ? 'TIME UP' : 'MISS'; el.tag.className = 'lcd-tag';
   }
+  decide(ok, Q.lv);
+}
 
-  /* ---- 内部抽選 ---- */
+/* ---- 内部抽選(回答 or リプレイ後のフリーゲーム) ---- */
+let G = null; // 現在ゲームの停止情報
+function decide(ok, lv){
+  const mode = S.mode;
   let role = 'none';
-  const events = []; // 停止後の演出
+  const events = [];
   if (mode === 'normal'){
     if (S.pending && S.zencho === 0 && S.announced){
       if (ok){ role = 'bar'; events.push({ t:'bonusStart' }); }
@@ -924,47 +963,64 @@ async function answer(i){
     S.zoneLeft--;
     if (ok){
       role = drawRole(lv, mode);
-      let g = rnd(ZONE_ADD[lv]) * (ROLE[role].rare ? 2 : 1);
-      events.push({ t:'uwa', g });
+      events.push({ t:'uwa', g: rnd(ZONE_ADD[lv]) * (ROLE[role].rare ? 2 : 1) });
       if (Math.random() < (lv === 3 ? .3 : lv === 2 ? .18 : .1)) events.push({ t:'zoneExtend' });
     }
     if (S.zoneLeft <= 0 && !events.some(e => e.t === 'zoneExtend')) events.push({ t:'zoneEnd' });
   }
-
-  // 予告ランプ
   if (ok){
     const lampMap = { seven:'rainbow', bar:'rainbow', chance:'red', scherry:'red', suika:'green', wcherry:'blue' };
     if (lampMap[role] && Math.random() < .8) el.lcd.dataset.lamp = lampMap[role];
   }
+  if (role === 'seven' || role === 'bar') el.sub.innerHTML += ` ・ <span class="hot">${role === 'seven' ? '赤7' : 'BAR'}を狙え!</span>`;
   save();
+  G = { role, events, mode, cand: PATTERNS[role].slice(), stopped:[false,false,false], count:0 };
+  phase = 'stopwait';
+  setStops(true);
+  render();
+}
 
-  /* ---- リール停止 ---- */
-  const pat = pickPattern(role);
-  const big = role === 'seven' || role === 'bar';
-  await wait(ok ? 360 : 200);
-  await reels[0].stop(pat.idx[0]);
-  await wait(110);
-  await reels[1].stop(pat.idx[1]);
-  if (big){
-    el.reachTxt.textContent = role === 'seven' ? '7 リーチ!' : 'BAR リーチ!';
-    el.reach.hidden = false; sfx.reach();
-    reels[2].slow(role === 'seven' ? 3.2 : 4.2);
-    await wait(role === 'seven' ? 1900 : 1400);
-  } else await wait(110);
-  await reels[2].stop(pat.idx[2]);
+/* ---- ストップボタン:押した位置から最大4コマすべらせて役の出目に止める ---- */
+const MAX_SLIP = 4.4;
+function pressStop(r){
+  if (phase !== 'stopwait' || !G || G.stopped[r]) return;
+  const reel = reels[r];
+  if (reel.state !== 'spin' || reel.speed < SPEED * .6) return;
+  const n = reel.n, u = ((-reel.pos % n) + n) % n;
+  const distTo = t => { let d = ((u - t) % n + n) % n; if (d < .15) d += n; return d; };
+  const within = [], dist = new Map();
+  for (const p of G.cand){ const t = p.idx[r]; if (!dist.has(t)) dist.set(t, distTo(t)); if (dist.get(t) <= MAX_SLIP) within.push(p); }
+  let pick;
+  if (within.length) pick = rnd(within);
+  else { let best = Infinity; for (const p of G.cand){ const d = dist.get(p.idx[r]); if (d < best){ best = d; pick = p; } } }
+  const t = pick.idx[r];
+  G.cand = G.cand.filter(p => p.idx[r] === t);
+  G.stopped[r] = true; G.count++;
+  stopBtns[r].disabled = true; stopBtns[r].classList.remove('on');
+  reel.stopAt(t, dist.get(t)).then(() => {
+    if (G.count === 2 && (G.role === 'seven' || G.role === 'bar') && el.reach.hidden){
+      el.reachTxt.textContent = G.role === 'seven' ? '7 リーチ!' : 'BAR リーチ!';
+      el.reach.hidden = false; sfx.reach();
+    }
+    if (G.stopped.every(Boolean) && reels.every(x => x.state === 'idle') && phase === 'stopwait') finish();
+  });
+}
+function stopNext(){ const r = G && G.stopped.indexOf(false); if (r >= 0) pressStop(r); }
+
+async function finish(){
+  phase = 'paying';
+  const { role, events, mode } = G;
   el.reach.hidden = true;
+  const pat = G.cand[0];
   for (const [r,row] of pat.cells) reels[r].hitRow(row);
-
-  /* ---- 払い出し ---- */
   if (role !== 'none'){
     if (ROLE[role].rare) sfx.rare();
-    el.tag.textContent = ROLE[role].name;
+    el.tag.textContent = ROLE[role].name; el.tag.className = 'lcd-tag';
     const pay = (ROLE[role].pay && ROLE[role].pay[mode]) || 0;
     if (pay){ await countUp(pay); if (mode !== 'normal') S.cycle += pay; }
-  } else if (!ok) el.tag.textContent = timeout ? 'TIME UP' : 'MISS';
-
-  /* ---- 演出 ---- */
+  }
   for (const e of events) await runEvent(e);
+  if (role === 'replay'){ S.freeSpin = true; el.sub.innerHTML = '<span class="hot">リプレイ!次のゲームは問題なしで回せます</span>'; }
   save();
   renderWeak();
   phase = 'idle';
@@ -1055,7 +1111,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-say]
 /* ===================== 役一覧 ===================== */
 const ex = a => `<span class="ex">${a.map(s => `<span>${s ? SYMHTML[s] : ''}</span>`).join('')}</span>`;
 $('roles').innerHTML = [
-  [ex(['replay','replay','replay']), 'リプレイ', '3枚戻り', ''],
+  [ex(['replay','replay','replay']), 'リプレイ', '次のゲームは問題なし・コイン不要', 'FREE'],
   [ex(['bell','bell','bell']), 'ベル', '9枚', ''],
   [ex(['cherry','','']), '弱チェリー', '左リール上段・下段にチェリー', 'ボーナス8%'],
   [ex(['suika','suika','suika']), 'スイカ', 'いずれかのラインに揃う', 'ボーナス12%'],
@@ -1125,10 +1181,17 @@ ov.addEventListener('click', e => { if (e.target === ov) closeSettings(); });
 /* ===================== 入力 ===================== */
 el.spin.addEventListener('click', spin);
 choiceBtns.forEach(b => b.addEventListener('click', () => answer(+b.dataset.i)));
+stopBtns.forEach(b => b.addEventListener('click', () => pressStop(+b.dataset.r)));
 el.speak.addEventListener('click', () => Q && speak(Q.item.w));
 document.addEventListener('keydown', e => {
   if (!ov.hidden){ if (e.key === 'Escape') closeSettings(); return; }
   if (e.target.closest && e.target.closest('textarea,select,input')) return;
+  if (phase === 'stopwait'){
+    if (e.code === 'Space' || e.key === 'Enter'){ e.preventDefault(); stopNext(); }
+    else if (/^[1-3]$/.test(e.key)) pressStop(+e.key - 1);
+    else if (e.key === 'ArrowLeft') pressStop(0); else if (e.key === 'ArrowDown') pressStop(1); else if (e.key === 'ArrowRight') pressStop(2);
+    return;
+  }
   if ((e.code === 'Space' || e.key === 'Enter') && phase === 'idle'){ e.preventDefault(); spin(); }
   else if (e.code === 'Space') e.preventDefault();
   else if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
@@ -1136,7 +1199,7 @@ document.addEventListener('keydown', e => {
 });
 
 // テスト用フック
-window.__slot = { Q: () => Q, S: () => S, setS: o => { Object.assign(S, o); render(); }, PATTERNS, classify };
+window.__slot = { G: () => G, idx: () => reels.map(r => r.stopIdx), Q: () => Q, S: () => S, setS: o => { Object.assign(S, o); render(); }, PATTERNS, classify };
 
 renderWeak(); render();
 })();
