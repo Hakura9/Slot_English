@@ -167,9 +167,19 @@ a{color:var(--brass-hi)}
 
     <div class="down"><span class="shaft"></span><span class="lbl">AT当選:レア役の抽選に当選 ・ 中段チェリー(確定) ・ 天井600G</span></div>
 
+    <div class="split" style="margin-bottom:6px">
+      <div class="col">
+        <span class="tag yes">初当たりの約2割</span>
+        <div class="node gold"><span class="t">矛盾告知</span><span class="d">小役予告の図柄と違う役が揃ったらその場でAT確定(前兆なし)</span></div>
+      </div>
+      <div class="col">
+        <span class="tag yes">残り約8割</span>
+        <div class="node event"><span class="t">発展演出:ルーレット / 対決</span><span class="d">前兆0〜5Gを経て発展。フクロウがカラスに勝つ・777で止まればAT。ガセもあり、勝率は約5割</span></div>
+      </div>
+    </div>
     <div class="row">
-      <div class="node event"><span class="t">前兆 1〜5G</span><span class="d">第3停止のドット演出が頻発。ホー!が出やすい</span></div>
-      <div class="arrow"><span class="shaft"></span></div>
+      <div class="node event"><span class="t">前兆 0〜5G</span><span class="d">第3停止のドット演出が頻発。ホー!が出やすい</span></div>
+      <div class="arrow"><span class="shaft"></span><span class="lbl">ルーレット・対決で勝利</span></div>
       <div class="node gold"><span class="t"><span class="dots gold"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>GET!</span><span class="d">金ドットでAT確定告知</span></div>
       <div class="arrow"><span class="shaft"></span></div>
       <div class="node event"><span class="t">赤7を目押し</span><span class="d">4コマ以内で押せば揃う<span class="loop"><i>↺</i>取りこぼしは次Gへ持ち越し</span></span></div>
@@ -208,7 +218,34 @@ a{color:var(--brass-hi)}
   </section>
 
   <section class="block" aria-labelledby="h-dot">
-    <h2 id="h-dot">ドット演出<small>第1停止・第3停止</small></h2>
+    <h2 id="h-dot">ドット演出<small>小役予告・第1停止・第3停止・発展</small></h2>
+    <div class="tables" style="margin-bottom:16px">
+      <div class="tbl">
+        <table>
+          <caption>小役予告(ストップ前)</caption>
+          <thead><tr><th>ドットの図柄</th><th>揃う役</th></tr></thead>
+          <tbody>
+            <tr><td>Rの四角</td><td>リプレイ</td></tr>
+            <tr><td>ベル</td><td>ベル</td></tr>
+            <tr><td>チェリー</td><td>チェリー・中段チェリー</td></tr>
+            <tr><td>星</td><td>チャンス目</td></tr>
+            <tr><td>違う役が揃う</td><td class="hot">矛盾 → AT確定</td></tr>
+          </tbody>
+        </table>
+        <p class="foot">出現率はレア役45%、リプレイ・ベル12%(通常時)。</p>
+      </div>
+      <div class="tbl">
+        <table>
+          <caption>発展演出(第3停止後)</caption>
+          <thead><tr><th>演出</th><th>勝ち</th><th>負け</th></tr></thead>
+          <tbody>
+            <tr><td>対決</td><td>カラスが落ちてWIN</td><td>フクロウが落ちてLOSE</td></tr>
+            <tr><td>ルーレット</td><td>777で停止</td><td>Xで停止</td></tr>
+          </tbody>
+        </table>
+        <p class="foot">ガセ発展は高確中のレア役15%、通常時のレア役5%など。試算の勝率は対決約49%・ルーレット約45%。</p>
+      </div>
+    </div>
     <div class="tables" style="margin-bottom:16px">
       <div class="tbl">
         <table>
