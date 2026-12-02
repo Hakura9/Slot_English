@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>DOT OWL ゲームフロー</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: a spec sheet pinned inside the cabinet's world — header strip → one-game sequence → state-transition chart (stacked stages joined by labeled arrows) → lottery tables. Pure HTML/CSS. Single committed dark look matching the game. */
+:root{
+  --wall:#160a0d; --panel:#22111a; --panel-2:#2b1620;
+  --brass:#d6a74a; --brass-hi:#f7dd95; --brass-lo:#8a6322;
+  --text:#f4e9df; --muted:#c4a9ab; --line:rgba(247,221,149,.22);
+  --st-normal:#5a2430; --st-high:#2c3f7a; --st-at:#ffb52e; --st-zone:#9fd0ff; --st-event:#3a1d10;
+  --dot-red:#ff3a2e; --dot-blue:#3fa9ff; --dot-gold:#ffcf3a; --ok:#3fc07f; --ng:#ff6b6b;
+  --f-display:"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif;
+  --f-dot:"DotGothic16","Osaka-Mono",ui-monospace,monospace;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 500px at 20% -10%,#2a1016,transparent 70%),var(--wall);color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.65;
+  padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+
+/* header */
+.head{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-family:var(--f-dot);font-size:12px;letter-spacing:.3em;color:var(--muted)}
+h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(28px,6vw,44px);line-height:1.1;color:var(--brass-hi);text-shadow:0 3px 0 var(--brass-lo);text-wrap:balance}
+.lead{margin:0;color:var(--muted);max-width:62ch}
+.spec{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.spec span{font-family:var(--f-dot);font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:#140709;font-variant-numeric:tabular-nums}
+.spec b{color:var(--brass-hi);font-weight:400}
+
+h2{margin:0 0 14px;font-family:var(--f-display);font-weight:400;font-size:18px;letter-spacing:.06em;color:var(--brass-hi);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h2 small{font-family:var(--f-body);font-size:13px;color:var(--muted);letter-spacing:0}
+section.block{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 18px}
+
+/* ---- nodes ---- */
+.node{position:relative;border-radius:12px;padding:10px 14px;min-width:0;border:2px solid transparent;background:var(--panel-2)}
+.node .t{display:block;font-family:var(--f-display);font-size:15px;line-height:1.3}
+.node .d{display:block;font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:2px}
+.node.normal{background:var(--st-normal);border-color:#8a3a4a}
+.node.high{background:var(--st-high);border-color:#5a78c8}
+.node.at{background:var(--st-at);color:#2a1600;border-color:#ffd88a}
+.node.at .d{color:#5a3a08}
+.node.zone{background:var(--st-zone);color:#0a1a3a;border-color:#d8ecff}
+.node.zone .d{color:#25406e}
+.node.event{background:var(--st-event);border:2px dashed var(--brass)}
+.node.end{background:#1a1013;border-color:#5a3a40}
+.node.gold{background:#3a2a08;border-color:var(--dot-gold)}
+.node.gold .t{color:var(--dot-gold)}
+
+/* horizontal arrow between nodes */
+.row{display:flex;align-items:stretch;gap:0;flex-wrap:nowrap}
+.row>.node{flex:1 1 0}
+.arrow{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 6px;min-width:64px;max-width:150px}
+.arrow .lbl{font-size:11.5px;color:var(--brass-hi);text-align:center;line-height:1.35}
+.arrow .shaft{position:relative;width:100%;height:2px;background:var(--brass)}
+.arrow .shaft::after{content:"";position:absolute;right:-1px;top:-5px;border:6px solid transparent;border-left:9px solid var(--brass);border-right:0}
+.arrow.both .shaft::before{content:"";position:absolute;left:-1px;top:-5px;border:6px solid transparent;border-right:9px solid var(--brass);border-left:0}
+
+/* vertical connector between stages */
+.down{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 0}
+.down .shaft{width:2px;height:22px;background:var(--brass);position:relative}
+.down .shaft::after{content:"";position:absolute;bottom:-8px;left:-5px;border:6px solid transparent;border-top:9px solid var(--brass);border-bottom:0}
+.down .lbl{font-size:12px;color:var(--brass-hi);text-align:center;max-width:46ch;line-height:1.45;margin-top:6px}
+
+/* loop badge */
+.loop{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:999px;padding:2px 10px;margin-top:6px}
+.loop i{font-style:normal;color:var(--brass-hi);font-family:var(--f-dot)}
+
+/* sequence (one game) */
+.seq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px;counter-reset:step}
+.seq .node{counter-increment:step;padding-top:26px}
+.seq .node::before{content:counter(step);position:absolute;top:8px;left:12px;font-family:var(--f-dot);font-size:12px;color:var(--brass-hi)}
+.seq .node:not(:last-child)::after{content:"";position:absolute;right:-17px;top:50%;margin-top:-6px;border:6px solid transparent;border-left:9px solid var(--brass);border-right:0}
+.branch{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.branch span{font-size:12.5px;border-radius:8px;padding:4px 10px;background:#140709;border:1px solid var(--line);color:var(--muted)}
+.branch b{color:var(--text);font-weight:700}
+
+/* dots */
+.dots{display:inline-grid;grid-template-columns:repeat(5,7px);gap:2px;padding:4px;background:#050202;border-radius:4px;vertical-align:middle;margin-right:6px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#3b0f0d}
+.dots i.on{background:var(--dot-red);box-shadow:0 0 4px var(--dot-red)}
+.dots.blue i{background:#0c1c3d}.dots.blue i.on{background:var(--dot-blue);box-shadow:0 0 4px var(--dot-blue)}
+.dots.gold i{background:#3a2a08}.dots.gold i.on{background:var(--dot-gold);box-shadow:0 0 4px var(--dot-gold)}
+
+/* AT block grid */
+.at-grid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0;align-items:stretch}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.split .col{display:flex;flex-direction:column;align-items:stretch}
+.tag{display:inline-block;font-family:var(--f-dot);font-size:11px;letter-spacing:.08em;padding:1px 8px;border-radius:999px;margin-bottom:6px}
+.tag.yes{background:rgba(63,192,127,.18);color:#8af0b8}
+.tag.no{background:rgba(255,107,107,.15);color:#ffb0b0}
+
+/* tables */
+.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tbl{min-width:0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+caption{text-align:left;font-family:var(--f-display);font-size:13px;color:var(--brass-hi);padding-bottom:8px;letter-spacing:.04em}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.n{font-family:var(--f-dot);font-variant-numeric:tabular-nums;text-align:right}
+th.n{text-align:right}
+tr:last-child td{border-bottom:0}
+td.hot{color:var(--dot-gold)}
+.foot{color:var(--muted);font-size:12.5px;margin:0}
+a{color:var(--brass-hi)}
+
+@media (max-width:760px){
+  .seq{grid-template-columns:minmax(0,1fr);gap:20px}
+  .seq .node:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-17px;margin:0 0 0 -6px;border:6px solid transparent;border-top:9px solid var(--brass);border-bottom:0}
+  .row{flex-direction:column}
+  .arrow{flex-direction:column;min-width:0;max-width:none;padding:6px 0}
+  .arrow .shaft{width:2px;height:22px}
+  .arrow .shaft::after{right:auto;top:auto;bottom:-8px;left:-5px;border:6px solid transparent;border-top:9px solid var(--brass);border-bottom:0}
+  .arrow.both .shaft::before{left:-5px;top:-8px;border:6px solid transparent;border-bottom:9px solid var(--brass);border-top:0}
+  .tables{grid-template-columns:minmax(0,1fr)}
+  .split{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <span class="eyebrow">WORD SLOT ・ DOT OWL ・ FLOW SHEET</span>
+    <h1>DOT OWL ゲームフロー</h1>
+    <p class="lead">英単語スロット「DOT OWL」の1ゲームの手順と、通常・高確からAT「OWL RUSH」までの状態遷移、主な抽選値をまとめたフロー表です。</p>
+    <div class="spec">
+      <span>1G <b>3枚</b></span>
+      <span>天井 <b>600G</b></span>
+      <span>AT 1セット <b>20G</b></span>
+      <span>継続率 <b>50/66/80/90%</b></span>
+      <span>AT初当たり <b>約1/120</b>(試算)</span>
+    </div>
+  </header>
+
+  <section class="block" aria-labelledby="h-game">
+    <h2 id="h-game">1ゲームの流れ<small>英単語モードの場合</small></h2>
+    <div class="seq">
+      <div class="node event"><span class="t">SPIN</span><span class="d">3枚投入。リール回転開始</span></div>
+      <div class="node event"><span class="t">4択に回答</span><span class="d">正解で小役抽選。難問ほどレア役が出やすい(Lv.3 ×3.2)</span></div>
+      <div class="node event"><span class="t">STOP ×3</span><span class="d">押した位置から最大4コマすべって役の出目に停止</span></div>
+      <div class="node event"><span class="t">第3停止</span><span class="d">ドット演出が発生すればチャンス</span></div>
+      <div class="node event"><span class="t">払い出し</span><span class="d">ベル9枚・チェリー2枚など。状態移行や告知もここで</span></div>
+    </div>
+    <div class="branch">
+      <span><b>不正解・時間切れ</b> → ハズレ(役なし)</span>
+      <span><b>リプレイ</b> → 次ゲームは問題なし・コイン不要</span>
+      <span><b>スロットのみモード</b> → 手順2を飛ばす</span>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-state">
+    <h2 id="h-state">状態遷移<small>通常時 → AT → 通常時</small></h2>
+
+    <div class="row">
+      <div class="node normal"><span class="t">通常</span><span class="d">AT当選はかなり薄い<br>チェリー1% ・ チャンス目4%</span></div>
+      <div class="arrow both"><span class="lbl">チェリー35%<br>チャンス目70%</span><span class="shaft"></span><span class="lbl">15〜40Gで転落</span></div>
+      <div class="node high"><span class="t">高確(画面に出ない)</span><span class="d">ATの本命<br>チェリー25% ・ チャンス目50%</span></div>
+    </div>
+
+    <div class="down"><span class="shaft"></span><span class="lbl">AT当選:レア役の抽選に当選 ・ 中段チェリー(確定) ・ 天井600G</span></div>
+
+    <div class="row">
+      <div class="node event"><span class="t">前兆 1〜5G</span><span class="d">第3停止のドット演出が頻発。ホー!が出やすい</span></div>
+      <div class="arrow"><span class="shaft"></span></div>
+      <div class="node gold"><span class="t"><span class="dots gold"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>GET!</span><span class="d">金ドットでAT確定告知</span></div>
+      <div class="arrow"><span class="shaft"></span></div>
+      <div class="node event"><span class="t">赤7を目押し</span><span class="d">4コマ以内で押せば揃う<span class="loop"><i>↺</i>取りこぼしは次Gへ持ち越し</span></span></div>
+    </div>
+
+    <div class="down"><span class="shaft"></span><span class="lbl">赤7揃いでAT開始 ・ 継続率を振り分け(50% 45% / 66% 33% / 80% 17% / 90% 5%)</span></div>
+
+    <div class="row">
+      <div class="node at"><span class="t">OWL RUSH(1セット20G)</span><span class="d">毎ゲームベル。チェリー・チャンス目で継続率アップ/ストック</span></div>
+      <div class="arrow both"><span class="lbl">中段チェリー<br>チャンス目15%<br>チェリー5%</span><span class="shaft"></span><span class="lbl">5G消化で戻る</span></div>
+      <div class="node zone"><span class="t">MOON TIME(5G)</span><span class="d">ストック特化。毎ゲーム35〜60%でストック、レア役で+1</span></div>
+    </div>
+
+    <div class="down"><span class="shaft"></span><span class="lbl">セット20G消化</span></div>
+
+    <div class="split">
+      <div class="col">
+        <span class="tag yes">ストックあり</span>
+        <div class="node at"><span class="t">ストック消費 → 次セット</span><span class="d">確定で継続。OWL RUSHへ戻る</span></div>
+      </div>
+      <div class="col">
+        <span class="tag no">ストックなし</span>
+        <div class="node event"><span class="t">継続抽選(嵐のドット演出)</span><span class="d">継続率で判定。NEXT! なら次セット、ENDなら終了</span></div>
+      </div>
+    </div>
+
+    <div class="down"><span class="shaft"></span><span class="lbl">継続抽選に外れたとき</span></div>
+
+    <div class="row">
+      <div class="node end"><span class="t">AT終了</span><span class="d">セット数と獲得枚数を表示</span></div>
+      <div class="arrow"><span class="shaft"></span></div>
+      <div class="node high"><span class="t">高確30G(確定)</span><span class="d">AT直後の引き戻しチャンス</span></div>
+      <div class="arrow"><span class="shaft"></span><span class="lbl">転落</span></div>
+      <div class="node normal"><span class="t">通常へ</span><span class="d">G数・天井カウントは0から</span></div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-dot">
+    <h2 id="h-dot">第3停止のドット演出</h2>
+    <div class="tables">
+      <div class="tbl">
+        <table>
+          <caption>演出の種類</caption>
+          <thead><tr><th>演出</th><th>内容</th><th>期待度</th></tr></thead>
+          <tbody>
+            <tr><td><span class="dots"><i></i><i class="on"></i><i></i><i class="on"></i><i></i></span>顔を出す</td><td>フクロウが下から覗いてまばたき</td><td>弱</td></tr>
+            <tr><td><span class="dots"><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i></span>横切る</td><td>羽ばたいて左から右へ</td><td>中</td></tr>
+            <tr><td><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>ホー!</td><td>飛来して鳴き、枠が点滅</td><td class="hot">強</td></tr>
+            <tr><td><span class="dots blue"><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i></span>青ドット</td><td>上の演出が青で発生</td><td class="hot">高確確定</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl">
+        <table>
+          <caption>状態別の出現率</caption>
+          <thead><tr><th>状態</th><th class="n">なし</th><th class="n">顔出し</th><th class="n">横切り</th><th class="n">ホー!</th><th class="n">青</th></tr></thead>
+          <tbody>
+            <tr><td>通常</td><td class="n">90%</td><td class="n">7%</td><td class="n">2.5%</td><td class="n">0.5%</td><td class="n">0%</td></tr>
+            <tr><td>高確</td><td class="n">45%</td><td class="n">25%</td><td class="n">18%</td><td class="n">12%</td><td class="n hot">16%</td></tr>
+            <tr><td>前兆中</td><td class="n">15%</td><td class="n">20%</td><td class="n">30%</td><td class="n">35%</td><td class="n hot">30%*</td></tr>
+          </tbody>
+        </table>
+        <p class="foot">青は演出が出たときに青になる割合。*前兆中の青は高確中だけ。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-lot">
+    <h2 id="h-lot">主な抽選値</h2>
+    <div class="tables">
+      <div class="tbl">
+        <table>
+          <caption>通常時のレア役</caption>
+          <thead><tr><th>役</th><th class="n">確率</th><th class="n">高確移行</th><th class="n">AT(通常)</th><th class="n">AT(高確)</th></tr></thead>
+          <tbody>
+            <tr><td>チェリー</td><td class="n">1/30</td><td class="n">35%</td><td class="n">1%</td><td class="n">25%</td></tr>
+            <tr><td>チャンス目</td><td class="n">1/80</td><td class="n">70%</td><td class="n">4%</td><td class="n">50%</td></tr>
+            <tr><td>中段チェリー</td><td class="n">1/1500</td><td class="n">100%</td><td class="n hot">100%</td><td class="n hot">100%</td></tr>
+          </tbody>
+        </table>
+        <p class="foot">確率はLv.1正解・スロットのみ時。英単語モードはLv.2で×1.9、Lv.3で×3.2。</p>
+      </div>
+      <div class="tbl">
+        <table>
+          <caption>AT中のレア役</caption>
+          <thead><tr><th>役</th><th class="n">継続率UP</th><th class="n">ストック</th><th class="n">MOON TIME</th></tr></thead>
+          <tbody>
+            <tr><td>チェリー</td><td class="n">25%</td><td class="n">+1(約9%)</td><td class="n">5%</td></tr>
+            <tr><td>チャンス目</td><td class="n">40%</td><td class="n">+1(30%)</td><td class="n">15%</td></tr>
+            <tr><td>中段チェリー</td><td class="n">—</td><td class="n hot">+2</td><td class="n hot">100%</td></tr>
+          </tbody>
+        </table>
+        <p class="foot">継続率が90%のときの継続率UPはストック+1に置き換え。</p>
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
