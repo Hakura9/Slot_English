@@ -288,7 +288,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
     <section class="panel">
       <h2>ドット演出の見方</h2>
       <ul class="dotkey">
-        <li><span class="sw red" id="swRed"></span><span><b>第3停止でドットが動けばチャンス。</b>フクロウが「顔を出す」<「横切る」<「ホー!と鳴く」の順に期待度アップ。高確中ほど出やすい。</span></li>
+        <li><span class="sw red" id="swRed"></span><span><b>第1停止で目が光る・羽根が舞う</b>とレア役のチャンス(高確中は少し出にくい)。<b>第3停止でドットが動けばチャンス。</b>フクロウが「顔を出す」<「横切る」<「ホー!と鳴く」の順に期待度アップ。高確中ほど出やすい。</span></li>
         <li><span class="sw blue" id="swBlue"></span><span><b>青ドットなら高確確定。</b>赤ドットは通常・高確どちらでも出る。</span></li>
         <li><span class="sw gold" id="swGold"></span><span><b>金ドットの「GET!」でAT確定。</b>次のゲームで赤7を狙え(目押し)。</span></li>
       </ul>
@@ -344,7 +344,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
         <label><input type="radio" name="play" id="playQuiz" value="quiz"><span>英単語モード</span></label>
         <label><input type="radio" name="play" id="playSlot" value="slot"><span>スロットのみ</span></label>
       </div>
-      <p class="hint">英単語モードは毎ゲーム4択に答えてから止めます。不正解だとハズレ、難しい問題の正解ほどレア役が出やすくなります。</p>
+      <p class="hint">英単語モードは毎ゲーム4択に答えてから止めます。不正解だとハズレ。Lv.2の正解はレア役が約1.9倍、Lv.3の正解は50%でレア役。</p>
     </div>
     <div class="field">
       <span class="lb">出題形式</span>
@@ -584,6 +584,14 @@ const rnd = a => a[Math.floor(Math.random()*a.length)];
 const chance = p => Math.random() < p;
 
 function drawRole(lv, at){
+  // Lv.3正解:50%でレア役(内訳は通常の比率どおり)
+  if (lv === 3 && Math.random() < .5){
+    const rw = at ? { cherry:1/30, chance:1/80, mcherry:1/700 } : { cherry:1/30, chance:1/80, mcherry:1/1500 };
+    let r = Math.random() * Object.values(rw).reduce((a,b)=>a+b,0);
+    for (const k in rw){ r -= rw[k]; if (r < 0) return k; }
+    return 'cherry';
+  }
+  if (lv === 3){ let k; do { k = drawRole(1, at); } while (ROLE[k].rare); return k; } // 残り50%はレア役なし
   const m = DIFF[lv].mult;
   const w = at
     ? { replay:.13, bell:.72, cherry:1/30*m, chance:1/80*m, mcherry:1/700*m }
@@ -748,6 +756,14 @@ const SC = {
     const y = t < 450 ? 24 - (t/450)*18 : t < 1250 ? 6 : 6 + ((t-1250)/400)*18;
     d.sprite(t > 700 && t < 860 ? OWL_BLINK : OWL_OPEN, 24, y);
   },
+  eyes(t, d){ // 第1停止:目が光る
+    if (Math.floor(t/120) % 3 === 2) return;
+    for (const x of [22, 38]) for (let a=0;a<4;a++) for (let b=0;b<4;b++) if (!((a===0||a===3)&&(b===0||b===3))) d.set(x+a, 9+b);
+  },
+  feather(t, d){ // 第1停止:羽根が舞い落ちる
+    const y = -6 + (t/900)*30, x = 30 + Math.sin(t/110)*6;
+    d.sprite(["..#",".##","###","###",".##",".#."], x, y);
+  },
   fly(t, d){ // 横切る(中)
     const x = -16 + (t/1500)*(64+16);
     d.sprite(Math.floor(t/110) % 2 ? OWL_UP : OWL_DOWN, x, 4 + Math.sin(t/120)*2);
@@ -826,7 +842,7 @@ class Reel {
   stopAt(idx, dist){
     return new Promise(res => {
       this.stopIdx = idx; this.goal = this.pos + dist; this.p0 = this.pos;
-      this.e0 = performance.now(); this.ed = Math.min(.9, Math.max(.16, K * dist / Math.max(this.speed, 4))) * 1000;
+      this.e0 = performance.now(); this.ed = Math.min(.3, Math.max(.07, 1.6 * dist / Math.max(this.speed, 4))) * 1000;
       this.resolve = res; this.state = 'ease';
     });
   }
@@ -996,7 +1012,7 @@ async function spin(){
   }
   el.prompt.classList.remove('roll');
   el.prompt.textContent = Q.prompt;
-  const hint = S.mode !== 'normal' ? '正解でベル獲得' : Q.lv === 3 ? '高難度!正解でレア役のチャンス' : (S.dir === 'en2ja' ? '意味を選んでください' : '英単語を選んでください');
+  const hint = Q.lv === 3 ? '高難度!正解で50%レア役' : S.mode !== 'normal' ? '正解でベル獲得' : (S.dir === 'en2ja' ? '意味を選んでください' : '英単語を選んでください');
   el.sub.innerHTML = Q.lv === 3 ? `<span class="hot">${esc(hint)}</span>` : esc(hint);
   el.speak.hidden = S.dir !== 'en2ja';
   setChoices(Q.opts);
@@ -1108,6 +1124,7 @@ function pressStop(r){
   const t = pick.idx[r];
   G.cand = G.cand.filter(p => p.idx[r] === t);
   G.fixed[r] = t; G.stopped[r] = true; G.count++;
+  if (G.count === 1){ const f = pickFirst(); G.first = f; if (f) playFirst(f); }
   stopBtns[r].disabled = true; stopBtns[r].classList.remove('on');
   reel.stopAt(t, dist.get(t)).then(() => {
     if (G.stopped.every(Boolean) && reels.every(x => x.state === 'idle') && phase === 'stopwait') finish();
@@ -1122,6 +1139,19 @@ function missSeven(){
   G.events = G.events.filter(e => e.t !== 'atStart');
 }
 function stopNext(){ const r = G && G.stopped.indexOf(false); if (r >= 0) pressStop(r); }
+
+/* ---- 第1停止のドット演出(通常時・高確時。高確時は少し出にくい) ---- */
+function pickFirst(){
+  if (G.mode !== 'normal' || G.role === 'seven') return null;
+  const rare = !!ROLE[G.role].rare;
+  let p = G.high ? (rare ? .3 : .07) : (rare ? .4 : .1);
+  if (G.zencho) p += .1;
+  return chance(p) ? rnd(['eyes','feather']) : null;
+}
+function playFirst(kind){
+  sfx.peek();
+  DM.play(kind === 'eyes' ? SC.eyes : SC.feather, kind === 'eyes' ? 750 : 900, 'red');
+}
 
 /* ---- 第3停止のドット演出 ---- */
 function pickEffect(){

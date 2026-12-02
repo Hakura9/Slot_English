@@ -144,8 +144,8 @@ a{color:var(--brass-hi)}
     <h2 id="h-game">1ゲームの流れ<small>英単語モードの場合</small></h2>
     <div class="seq">
       <div class="node event"><span class="t">SPIN</span><span class="d">3枚投入。リール回転開始</span></div>
-      <div class="node event"><span class="t">4択に回答</span><span class="d">正解で小役抽選。難問ほどレア役が出やすい(Lv.3 ×3.2)</span></div>
-      <div class="node event"><span class="t">STOP ×3</span><span class="d">押した位置から最大4コマすべって役の出目に停止</span></div>
+      <div class="node event"><span class="t">4択に回答</span><span class="d">正解で小役抽選。Lv.2は約1.9倍、Lv.3正解は50%でレア役</span></div>
+      <div class="node event"><span class="t">STOP ×3</span><span class="d">最大4コマすべって素早く停止。第1停止で目が光る・羽根が舞えばレア役のチャンス</span></div>
       <div class="node event"><span class="t">第3停止</span><span class="d">ドット演出が発生すればチャンス</span></div>
       <div class="node event"><span class="t">払い出し</span><span class="d">ベル9枚・チェリー2枚など。状態移行や告知もここで</span></div>
     </div>
@@ -208,11 +208,34 @@ a{color:var(--brass-hi)}
   </section>
 
   <section class="block" aria-labelledby="h-dot">
-    <h2 id="h-dot">第3停止のドット演出</h2>
+    <h2 id="h-dot">ドット演出<small>第1停止・第3停止</small></h2>
+    <div class="tables" style="margin-bottom:16px">
+      <div class="tbl">
+        <table>
+          <caption>第1停止の演出</caption>
+          <thead><tr><th>演出</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><span class="dots"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i class="on"></i></span>目が光る</td><td>フクロウの目だけが点滅</td></tr>
+            <tr><td><span class="dots"><i></i><i class="on"></i><i class="on"></i><i></i><i></i></span>羽根が舞う</td><td>羽根がゆらゆら落ちる</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl">
+        <table>
+          <caption>第1停止の出現率</caption>
+          <thead><tr><th>状態</th><th class="n">レア役なし</th><th class="n">レア役あり</th></tr></thead>
+          <tbody>
+            <tr><td>通常</td><td class="n">10%</td><td class="n hot">40%</td></tr>
+            <tr><td>高確</td><td class="n">7%</td><td class="n hot">30%</td></tr>
+          </tbody>
+        </table>
+        <p class="foot">前兆中は+10%。高確中は通常より少し出にくい。</p>
+      </div>
+    </div>
     <div class="tables">
       <div class="tbl">
         <table>
-          <caption>演出の種類</caption>
+          <caption>第3停止の演出</caption>
           <thead><tr><th>演出</th><th>内容</th><th>期待度</th></tr></thead>
           <tbody>
             <tr><td><span class="dots"><i></i><i class="on"></i><i></i><i class="on"></i><i></i></span>顔を出す</td><td>フクロウが下から覗いてまばたき</td><td>弱</td></tr>
@@ -250,7 +273,7 @@ a{color:var(--brass-hi)}
             <tr><td>中段チェリー</td><td class="n">1/1500</td><td class="n">100%</td><td class="n hot">100%</td><td class="n hot">100%</td></tr>
           </tbody>
         </table>
-        <p class="foot">確率はLv.1正解・スロットのみ時。英単語モードはLv.2で×1.9、Lv.3で×3.2。</p>
+        <p class="foot">確率はLv.1正解・スロットのみ時。英単語モードはLv.2正解で約1.9倍、Lv.3正解は50%でレア役(内訳は上の比率)。</p>
       </div>
       <div class="tbl">
         <table>
