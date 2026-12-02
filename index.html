@@ -29,6 +29,9 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.stopwait{cursor:pointer;-webkit-user-select:none;user-select:none}
+body.stopwait button:disabled{pointer-events:none}
 body{
   margin:0;background:radial-gradient(1200px 600px at 30% -10%,var(--wall-2),transparent 70%),var(--wall);
   color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.6;
@@ -312,10 +315,10 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>発音
       </button>
       <div class="prompt" id="prompt">PUSH SPIN</div>
-      <div class="sub" id="sub">答えてからSTOPで止める。Lv.3正解は50%でレア役</div>
+      <div class="sub" id="sub">答えたら画面のどこかをタップして止める。Lv.3正解は50%でレア役</div>
       <div class="timer"><i id="timerBar"></i></div>
     </div>
-    <p class="slotmsg" id="slotmsg" hidden>SPINでレバーオン → STOPで止める</p>
+    <p class="slotmsg" id="slotmsg" hidden>SPINでレバーオン → 画面のどこをタップしても左から順に止まる</p>
 
     <div class="choices quizonly" id="choices">
       <button class="choice idle" type="button" disabled data-i="0"><span class="k">1</span><span class="t">—</span></button>
@@ -325,7 +328,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
     </div>
 
     <button class="spin" id="spinBtn" type="button">SPIN<small>3枚</small></button>
-    <p class="keys"><kbd>Space</kbd> スピン/順にストップ ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>1</kbd>〜<kbd>3</kbd> ストップ</p>
+    <p class="keys"><kbd>Space</kbd> スピン/順にストップ ・ 画面タップでもストップ ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>1</kbd>〜<kbd>3</kbd> ストップ</p>
     </div>
 
     <div class="banner" id="banner" hidden><div></div></div>
@@ -355,7 +358,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
     <section class="panel">
       <h2>役と出目</h2>
       <div class="roles" id="roles"></div>
-      <p class="note">5ライン(中段・上段・下段・斜め)。リールは押した位置から最大4コマすべって止まる。赤7だけは4コマ以内で狙わないと取りこぼし(次ゲームに持ち越し)。</p>
+      <p class="note">5ライン(中段・上段・下段・斜め)。画面のどこをタップしても左から順に止まり、STOPボタンなら好きな順に止められる。リールは押した位置から最大4コマすべって止まる。赤7だけは4コマ以内で狙わないと取りこぼし(次ゲームに持ち越し)。</p>
     </section>
 
     <section class="panel">
@@ -1175,7 +1178,7 @@ function render(){
   el.spin.disabled = !idle;
   el.spin.classList.remove('refill');
   const aimGame = S.mode === 'normal' && S.atWon && S.announced;
-  if (phase === 'stopwait') el.spin.innerHTML = 'STOP<small>ボタンでリールを止める</small>';
+  if (phase === 'stopwait') el.spin.innerHTML = 'STOP<small>画面のどこを押しても止まる</small>';
   else if (S.freeSpin) el.spin.innerHTML = 'REPLAY<small>問題なし・コイン不要</small>';
   else if (idle && S.coins < BET){ el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+200枚もらって続ける</small>'; }
   else if (aimGame) el.spin.innerHTML = 'SPIN<small>赤7を狙え!</small>';
@@ -1223,7 +1226,7 @@ async function spin(){
     el.qtag.textContent = free ? 'REPLAY' : aimGame ? 'AT確定' : 'SLOT'; el.qtag.className = 'qtag';
     el.prompt.classList.remove('ja','roll');
     el.prompt.textContent = free ? 'FREE GAME' : aimGame ? 'AIM 7!' : '';
-    msg(aimGame ? '<span class="hot">赤7を狙え!(4コマ以内で目押し)</span>' : free ? 'リプレイ:問題なし・コイン不要の1G' : 'STOPでリールを止めてください');
+    msg(aimGame ? '<span class="hot">赤7を狙え!(4コマ以内で目押し)</span>' : free ? 'リプレイ:問題なし・コイン不要の1G' : '画面のどこかをタップして止めてください');
     await wait(380);
     decide(true, 1);
     return;
@@ -1279,7 +1282,7 @@ function answer(i){
   S.answered++; if (ok) S.correct++;
   addHistory(Q.item, ok);
   const answerText = S.dir === 'en2ja' ? `${Q.item.w} = ${Q.item.j}` : `${Q.item.j} = ${Q.item.w}`;
-  if (ok){ sfx.ok(); el.sub.innerHTML = `<span class="ok">○ 正解</span> ・ ${esc(answerText)} ・ STOPで止める`; }
+  if (ok){ sfx.ok(); el.sub.innerHTML = `<span class="ok">○ 正解</span> ・ ${esc(answerText)} ・ 画面タップで止める`; }
   else {
     sfx.ng();
     el.sub.innerHTML = `<span class="ng">${timeout ? '時間切れ' : '× 不正解'}</span> ・ 正解は ${esc(answerText)}`;
@@ -1330,6 +1333,7 @@ function decide(ok, lv){
   save();
   G = { role, events, mode, high:S.high, zencho: S.atWon && !S.announced, cand: PATTERNS[role].slice(), fixed:[null,null,null], stopped:[false,false,false], count:0, missed:false };
   phase = 'stopwait';
+  document.body.classList.add('stopwait');
   setStops(true);
   render();
 }
@@ -1405,6 +1409,7 @@ async function playEffect(fx){
 
 async function finish(){
   phase = 'paying';
+  document.body.classList.remove('stopwait');
   aim = false;
   const { role, mode } = G;
   const pat = G.cand[0];
@@ -1592,8 +1597,14 @@ ov.addEventListener('click', e => { if (e.target === ov) closeSettings(); });
 
 /* ===================== 入力 ===================== */
 el.spin.addEventListener('click', spin);
-choiceBtns.forEach(b => b.addEventListener('click', () => answer(+b.dataset.i)));
+choiceBtns.forEach(b => b.addEventListener('click', e => { e.stopPropagation(); answer(+b.dataset.i); })); // 回答のタップでリールが止まらないように
 stopBtns.forEach(b => b.addEventListener('click', () => pressStop(+b.dataset.r)));
+// 画面のどこを押しても、左のリールから順に止まる(設定・発音ボタンなどは除く)
+document.addEventListener('click', e => {
+  if (phase !== 'stopwait' || !ov.hidden) return;
+  if (e.target.closest('.stopb, #openSettings, [data-say], .qspeak, a, input, select, textarea, label, .overlay')) return;
+  stopNext();
+});
 el.speak.addEventListener('click', () => Q && speak(Q.item.w));
 document.addEventListener('keydown', e => {
   if (!ov.hidden){ if (e.key === 'Escape') closeSettings(); return; }
