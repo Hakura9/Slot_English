@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>英単語スロット</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: one pachislot cabinet (marquee lamps → amber LCD question panel → 3 reels → answer buttons → SPIN), with a side column for paytable, stats, history and weak words; stacks on phones. Single deliberate look: lacquered oxblood + brass. */
+:root{
+  --wall:#160a0d; --wall-2:#2a1016;
+  --cab:#6e1322; --cab-deep:#36070f;
+  --brass:#d6a74a; --brass-hi:#f7dd95; --brass-lo:#8a6322;
+  --ivory:#f8f1e2; --ivory-shade:#d9ccb2; --ink:#23160f;
+  --lcd-bg:#1a1107; --lcd-fg:#ffb347; --lcd-dim:#9a6a2e;
+  --ok:#3fc07f; --ng:#ff5a5f; --gold:#ffd24a; --seven:#d3141d;
+  --text:#f4e9df; --muted:#c4a9ab; --panel:#22111a; --line:rgba(247,221,149,.22);
+  --f-display:"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif;
+  --f-lcd:"DotGothic16","Osaka-Mono",ui-monospace,monospace;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+  --cell:74px;
+  color-scheme:dark;
+}
+@media (max-width:520px){:root{--cell:62px}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;background:radial-gradient(1200px 600px at 30% -10%,var(--wall-2),transparent 70%),var(--wall);
+  color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-block:20px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  min-height:100%;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--brass-hi);outline-offset:2px}
+
+.top{max-width:1060px;margin:0 auto 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--f-display);font-size:clamp(22px,4vw,30px);letter-spacing:.02em;line-height:1.1;color:var(--brass-hi);text-shadow:0 2px 0 var(--brass-lo),0 0 18px rgba(255,190,80,.25)}
+.brand small{display:block;font-family:var(--f-lcd);font-size:12px;letter-spacing:.3em;color:var(--muted);text-shadow:none}
+.top .spacer{flex:1}
+.coins{display:flex;align-items:center;gap:8px;background:#0e0608;border:2px solid var(--brass);border-radius:999px;padding:4px 14px 4px 6px}
+.coin-ico{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--brass-hi),var(--brass) 55%,var(--brass-lo));box-shadow:inset 0 0 0 2px rgba(0,0,0,.2)}
+.coins b{font-family:var(--f-lcd);font-size:22px;color:var(--gold);font-variant-numeric:tabular-nums;min-width:4ch;text-align:right}
+.icon-btn{background:transparent;border:2px solid var(--line);border-radius:10px;padding:6px 12px;color:var(--text);font-size:14px}
+.icon-btn:hover{border-color:var(--brass)}
+
+.app{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.cabinet{max-width:560px;margin:0 auto;width:100%}}
+
+/* ---- Cabinet ---- */
+.cabinet{position:relative;background:linear-gradient(180deg,var(--cab) 0%,var(--cab-deep) 100%);border:3px solid var(--brass);border-radius:24px;padding:14px 14px 18px;box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),inset 0 2px 0 9px rgba(247,221,149,.08),0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px}
+.marquee{display:flex;justify-content:space-between;padding:0 6px}
+.marquee i{width:10px;height:10px;border-radius:50%;background:#5a3a1a;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.marquee i.on{background:var(--gold);box-shadow:0 0 10px var(--gold),0 0 2px #fff inset}
+.cabinet.fever .marquee i.on{background:hsl(var(--h,0) 95% 60%);box-shadow:0 0 12px hsl(var(--h,0) 95% 60%)}
+
+.lcd{position:relative;background:var(--lcd-bg);border:3px solid #050302;border-radius:12px;padding:14px 16px 12px;min-height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-family:var(--f-lcd);color:var(--lcd-fg);overflow:hidden;box-shadow:inset 0 0 30px rgba(255,170,60,.12);transition:box-shadow .25s}
+.lcd::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
+.lcd[data-lamp="blue"]{box-shadow:inset 0 0 30px rgba(255,170,60,.12),0 0 0 3px #3aa0ff,0 0 26px #3aa0ff}
+.lcd[data-lamp="green"]{box-shadow:inset 0 0 30px rgba(255,170,60,.12),0 0 0 3px #34d27b,0 0 26px #34d27b}
+.lcd[data-lamp="red"]{box-shadow:inset 0 0 30px rgba(255,170,60,.12),0 0 0 3px #ff3344,0 0 30px #ff3344}
+.lcd[data-lamp="rainbow"]{animation:rainbow 1s linear infinite}
+@keyframes rainbow{0%{box-shadow:0 0 0 3px #ff3344,0 0 30px #ff3344}25%{box-shadow:0 0 0 3px #ffd24a,0 0 30px #ffd24a}50%{box-shadow:0 0 0 3px #34d27b,0 0 30px #34d27b}75%{box-shadow:0 0 0 3px #3aa0ff,0 0 30px #3aa0ff}100%{box-shadow:0 0 0 3px #ff3344,0 0 30px #ff3344}}
+.lcd-tag{position:absolute;left:12px;top:8px;font-size:11px;letter-spacing:.18em;color:var(--lcd-dim)}
+.lcd-speak{position:absolute;right:8px;top:6px;z-index:2;background:transparent;border:1px solid var(--lcd-dim);color:var(--lcd-fg);border-radius:6px;padding:2px 8px;font-family:var(--f-lcd);font-size:12px;display:flex;align-items:center;gap:4px}
+.lcd-speak svg{width:14px;height:14px}
+.lcd-speak:hover{border-color:var(--lcd-fg)}
+.prompt{font-size:clamp(28px,7.5vw,46px);line-height:1.15;letter-spacing:.03em;word-break:break-word;text-shadow:0 0 12px rgba(255,170,60,.55);margin-top:10px}
+.prompt.ja{font-size:clamp(24px,6vw,36px)}
+.prompt.roll{filter:blur(.6px);opacity:.75}
+.sub{font-size:14px;color:var(--lcd-dim);margin-top:4px;min-height:1.6em}
+.sub .ok{color:#7dffb0}.sub .ng{color:#ff8a8d}
+.timer{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,179,71,.12)}
+.timer i{display:block;height:100%;width:100%;background:var(--lcd-fg);transform-origin:left;transform:scaleX(0)}
+.timer i.low{background:var(--ng)}
+
+.window{position:relative;background:#0b0406;border:3px solid var(--brass);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;box-shadow:inset 0 0 0 3px #000}
+.reel{position:relative;height:calc(var(--cell)*3);overflow:hidden;background:var(--ivory);border-radius:6px}
+.reel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 28%,rgba(0,0,0,0) 72%,rgba(0,0,0,.55))}
+.strip{will-change:transform}
+.strip.blur{filter:blur(1.4px)}
+.cell{height:var(--cell);display:grid;place-items:center;font-size:calc(var(--cell)*.56);line-height:1;user-select:none;border-bottom:1px solid rgba(0,0,0,.05)}
+.cell.hit{animation:hit .42s ease-in-out infinite alternate}
+@keyframes hit{from{background:var(--ivory)}to{background:#ffe27a}}
+.s-seven{font-family:var(--f-display);color:var(--seven);font-size:calc(var(--cell)*.74);text-shadow:2px 2px 0 #6b0006,-1px -1px 0 #fff}
+.s-bar{font-family:var(--f-display);font-size:calc(var(--cell)*.24);color:var(--ivory);background:var(--ink);padding:.28em .55em;border-radius:4px;letter-spacing:.06em;box-shadow:0 0 0 2px var(--ivory),0 0 0 4px var(--ink)}
+.s-star{color:#e8a300;font-size:calc(var(--cell)*.66);text-shadow:1px 2px 0 #8a5a00}
+.payline{position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:rgba(255,51,68,.7);pointer-events:none;box-shadow:0 0 8px rgba(255,51,68,.6)}
+.payline::before,.payline::after{content:"";position:absolute;top:-6px;border:7px solid transparent}
+.payline::before{left:-6px;border-left-color:#ff3344}
+.payline::after{right:-6px;border-right-color:#ff3344}
+.reach{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:var(--f-display);font-size:clamp(34px,9vw,56px);color:#fff;-webkit-text-stroke:2px #c4001a;text-shadow:0 0 18px #ff2a40,0 4px 0 #6b0006;letter-spacing:.06em}
+.reach span{animation:zoom .5s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes zoom{from{transform:scale(2.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
+
+.meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.meter{background:#140709;border:1px solid var(--line);border-radius:10px;padding:4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.meter span{font-size:11px;letter-spacing:.14em;color:var(--muted)}
+.meter b{font-family:var(--f-lcd);font-size:20px;color:var(--lcd-fg);font-variant-numeric:tabular-nums}
+.meter.hot b{color:var(--gold);text-shadow:0 0 10px var(--gold)}
+
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:380px){.choices{grid-template-columns:minmax(0,1fr)}}
+.choice{position:relative;min-height:58px;text-align:left;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--ivory);color:var(--ink);border:0;border-radius:10px;box-shadow:0 4px 0 var(--ivory-shade),0 6px 10px rgba(0,0,0,.35);font-weight:700;font-size:16px;line-height:1.3;transition:transform .06s,box-shadow .06s,opacity .2s}
+.choice:not(:disabled):hover{background:#fff}
+.choice:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 var(--ivory-shade)}
+.choice:disabled{cursor:default}
+.choice .k{flex:none;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:var(--ivory);font-family:var(--f-lcd);font-size:13px}
+.choice .t{min-width:0;word-break:break-word}
+.choice.idle{opacity:.35}
+.choice.correct{background:var(--ok);color:#06210f;box-shadow:0 4px 0 #1d7a4b,0 0 18px rgba(63,192,127,.6)}
+.choice.wrong{background:var(--ng);color:#2a0507;box-shadow:0 4px 0 #a32a2e}
+.choice.dim{opacity:.4}
+
+.spin{position:relative;width:100%;padding:14px 16px;border:0;border-radius:16px;font-family:var(--f-display);font-size:28px;letter-spacing:.12em;color:#3a1d00;background:linear-gradient(180deg,var(--brass-hi),var(--brass) 55%,var(--brass-lo));box-shadow:0 6px 0 #5a3c10,0 10px 20px rgba(0,0,0,.5),inset 0 2px 0 rgba(255,255,255,.6);transition:transform .06s,box-shadow .06s,filter .2s}
+.spin small{display:block;font-family:var(--f-lcd);font-size:12px;letter-spacing:.2em;color:#5a3c10}
+.spin:not(:disabled):active{transform:translateY(5px);box-shadow:0 1px 0 #5a3c10,inset 0 2px 0 rgba(255,255,255,.6)}
+.spin:disabled{filter:grayscale(.7) brightness(.6);cursor:default}
+.spin.refill{background:linear-gradient(180deg,#bfe9ff,#5fb2e6 55%,#2a6b98);color:#04223a;box-shadow:0 6px 0 #173c57,0 10px 20px rgba(0,0,0,.5)}
+.spin.refill small{color:#0c3352}
+
+.banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5}
+.banner div{font-family:var(--f-display);text-align:center;font-size:clamp(40px,11vw,72px);line-height:1;color:var(--gold);-webkit-text-stroke:2px #7a3b00;text-shadow:0 0 30px #ffb000,0 6px 0 #7a3b00;animation:zoom .6s cubic-bezier(.2,1.6,.4,1) both}
+.banner small{display:block;font-size:.35em;margin-top:.3em;color:#fff;-webkit-text-stroke:0;text-shadow:0 2px 0 #7a3b00}
+.cabinet.flash{animation:flash .12s 6 alternate}
+@keyframes flash{to{filter:brightness(1.6) saturate(1.4)}}
+
+/* ---- Side panels ---- */
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.panel h2{margin:0 0 10px;font-family:var(--f-display);font-weight:400;font-size:15px;letter-spacing:.08em;color:var(--brass-hi)}
+.pay{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center}
+.pay .sy{display:flex;gap:4px;--cell:26px}
+.pay .sy .cell{height:26px;width:26px;background:var(--ivory);border-radius:4px;font-size:16px;border:0}
+.pay .sy .s-bar{font-size:7px;padding:2px 3px;box-shadow:none}
+.pay .nm{color:var(--muted);font-size:13px}
+.pay b{font-family:var(--f-lcd);color:var(--gold);font-variant-numeric:tabular-nums;text-align:right}
+.note{color:var(--muted);font-size:13px;margin:10px 0 0;line-height:1.6}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:#140709;border-radius:10px;padding:8px 10px}
+.stat span{display:block;font-size:11px;color:var(--muted);letter-spacing:.06em}
+.stat b{font-family:var(--f-lcd);font-size:22px;color:var(--text);font-variant-numeric:tabular-nums}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list .mk{font-family:var(--f-lcd);text-align:center}
+.list .mk.ok{color:var(--ok)}.list .mk.ng{color:var(--ng)}
+.list .w{min-width:0}
+.list .w b{font-weight:700;margin-right:8px;word-break:break-word}
+.list .w span{color:var(--muted);font-size:13px}
+.list .cnt{font-family:var(--f-lcd);font-size:12px;color:var(--ng);margin-right:6px}
+.mini{background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--muted)}
+.mini:hover{color:var(--text);border-color:var(--brass)}
+.empty{color:var(--muted);font-size:13px;margin:0}
+.keys{color:var(--muted);font-size:12px;text-align:center;margin:0}
+.keys kbd{font-family:var(--f-lcd);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--text)}
+
+/* ---- Settings ---- */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(10,3,5,.72);display:grid;place-items:center;padding:20px max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.sheet{width:100%;max-width:520px;background:var(--panel);border:2px solid var(--brass);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.sheet h2{margin:0;font-family:var(--f-display);font-weight:400;color:var(--brass-hi);font-size:20px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.field>.lb{font-size:13px;color:var(--muted);font-weight:700}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{flex:1;min-width:120px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}
+.seg input:checked+span{color:var(--brass-hi);font-weight:700}
+.seg label:has(input:checked){border-color:var(--brass);background:#2e1620}
+select,textarea{background:#140709;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+textarea{min-height:120px;resize:vertical;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.check{display:flex;gap:8px;align-items:center}
+.btn{border:1px solid var(--brass);background:#2e1620;border-radius:10px;padding:8px 14px;color:var(--brass-hi);font-weight:700}
+.btn.primary{background:var(--brass);color:#2a1600}
+.btn.danger{border-color:var(--ng);color:#ffb0b2;background:transparent}
+.btn.danger.armed{background:var(--ng);color:#2a0507}
+.sheet .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);margin:0}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:#0e0608;border:1px solid var(--brass);color:var(--text);padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:40}
+
+@media (prefers-reduced-motion:reduce){
+  .cell.hit,.lcd[data-lamp="rainbow"],.cabinet.flash,.reach span,.banner div{animation:none}
+  .strip.blur{filter:none}
+}
+</style>
+
+<header class="top">
+  <div class="brand">英単語スロット<small>WORD SLOT</small></div>
+  <div class="spacer"></div>
+  <div class="coins" aria-label="所持コイン"><i class="coin-ico"></i><b id="coins">100</b></div>
+  <button class="icon-btn" id="openSettings" type="button">設定</button>
+</header>
+
+<main class="app">
+  <section class="cabinet" id="cabinet" aria-label="スロット台">
+    <div class="marquee" id="marquee" aria-hidden="true"></div>
+
+    <div class="lcd" id="lcd" aria-live="polite">
+      <div class="lcd-tag" id="lcdTag">READY</div>
+      <button class="lcd-speak" id="speakBtn" type="button" hidden aria-label="発音を聞く">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>発音
+      </button>
+      <div class="prompt" id="prompt">PUSH SPIN</div>
+      <div class="sub" id="sub">SPINで出題。正解するとリールが揃います</div>
+      <div class="timer"><i id="timerBar"></i></div>
+    </div>
+
+    <div class="window" id="window">
+      <div class="reel"><div class="strip"></div></div>
+      <div class="reel"><div class="strip"></div></div>
+      <div class="reel"><div class="strip"></div></div>
+      <div class="payline"></div>
+      <div class="reach" id="reach" hidden><span>リーチ!</span></div>
+    </div>
+
+    <div class="meters">
+      <div class="meter"><span>BET</span><b id="betV">10</b></div>
+      <div class="meter" id="comboM"><span>COMBO</span><b id="comboV">0</b></div>
+      <div class="meter" id="feverM"><span>FEVER</span><b id="feverV">0</b></div>
+    </div>
+
+    <div class="choices" id="choices">
+      <button class="choice idle" type="button" disabled data-i="0"><span class="k">1</span><span class="t">—</span></button>
+      <button class="choice idle" type="button" disabled data-i="1"><span class="k">2</span><span class="t">—</span></button>
+      <button class="choice idle" type="button" disabled data-i="2"><span class="k">3</span><span class="t">—</span></button>
+      <button class="choice idle" type="button" disabled data-i="3"><span class="k">4</span><span class="t">—</span></button>
+    </div>
+
+    <button class="spin" id="spinBtn" type="button">SPIN<small>10枚かけて出題</small></button>
+    <p class="keys"><kbd>Space</kbd> スピン ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>S</kbd> 発音</p>
+
+    <div class="banner" id="banner" hidden><div></div></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel">
+      <h2>配当表(正解時)</h2>
+      <div class="pay" id="paytable"></div>
+      <p class="note">不正解・時間切れはハズレ目で停止し、BETの10枚を失います。連続正解(COMBO)が続くほど上位の役が出やすくなり、7・7・7が揃うと次の5回は配当2倍のFEVERに入ります。</p>
+    </section>
+
+    <section class="panel">
+      <h2>成績</h2>
+      <div class="stats">
+        <div class="stat"><span>正答率</span><b id="stRate">—</b></div>
+        <div class="stat"><span>回答数</span><b id="stCount">0</b></div>
+        <div class="stat"><span>最大COMBO</span><b id="stCombo">0</b></div>
+        <div class="stat"><span>最高コイン</span><b id="stBest">100</b></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>今日の履歴</h2>
+      <ul class="list" id="history"></ul>
+      <p class="empty" id="historyEmpty">まだ回答していません。SPINを押すと最初の問題が出ます。</p>
+    </section>
+
+    <section class="panel">
+      <h2>苦手な単語</h2>
+      <ul class="list" id="weak"></ul>
+      <p class="empty" id="weakEmpty">間違えた単語がここに集まり、出題されやすくなります。</p>
+      <p class="note">設定の「出題範囲」で「苦手な単語だけ」を選ぶと集中して復習できます。</p>
+    </section>
+  </aside>
+</main>
+
+<div class="overlay" id="settings" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <h2 id="setTitle">設定</h2>
+    <div class="field">
+      <span class="lb">出題形式</span>
+      <div class="seg">
+        <label><input type="radio" name="mode" id="modeEn" value="en2ja"><span>英語 → 日本語</span></label>
+        <label><input type="radio" name="mode" id="modeJa" value="ja2en"><span>日本語 → 英語</span></label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="setSel">出題範囲</label>
+      <select id="setSel">
+        <option value="lv1">基礎(中学レベル)</option>
+        <option value="lv2">標準(高校レベル)</option>
+        <option value="lv3">発展(大学・TOEICレベル)</option>
+        <option value="all">すべての単語</option>
+        <option value="weak">苦手な単語だけ</option>
+        <option value="custom">マイ単語帳</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="timeSel">制限時間</label>
+        <select id="timeSel">
+          <option value="0">なし</option>
+          <option value="6">6秒</option>
+          <option value="10">10秒</option>
+          <option value="15">15秒</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" id="soundChk"> 効果音</label>
+      <label class="check"><input type="checkbox" id="speakChk"> 英単語を自動で読み上げ</label>
+    </div>
+    <div class="field">
+      <label for="customTxt">マイ単語帳(1行に「英単語, 意味」)</label>
+      <textarea id="customTxt" placeholder="itinerary, 旅程&#10;fluent, 流ちょうな&#10;commute, 通勤する&#10;souvenir, お土産"></textarea>
+      <p class="hint">区切りはカンマ・タブ・コロンが使えます。4語以上で出題できます。</p>
+    </div>
+    <div class="foot">
+      <button class="btn danger" id="resetBtn" type="button">成績とコインをリセット</button>
+      <button class="btn primary" id="closeSettings" type="button">保存して閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<canvas id="fx"></canvas>
+
+<script>
+(() => {
+"use strict";
+
+/* ===================== 単語データ ===================== */
+const RAW = {
+lv1:`borrow|借りる
+lend|貸す
+forget|忘れる
+remember|覚えている
+decide|決める
+arrive|到着する
+explain|説明する
+believe|信じる
+choose|選ぶ
+carry|運ぶ
+finish|終える
+invite|招待する
+practice|練習する
+travel|旅行する
+wonder|不思議に思う
+worry|心配する
+introduce|紹介する
+protect|守る
+important|重要な
+different|異なる
+famous|有名な
+popular|人気のある
+dangerous|危険な
+expensive|高価な
+quiet|静かな
+strange|奇妙な
+kind|親切な
+careful|注意深い
+enough|十分な
+culture|文化
+environment|環境
+experience|経験
+future|未来
+language|言語
+information|情報
+problem|問題
+reason|理由
+weather|天気
+village|村
+health|健康`,
+lv2:`achieve|達成する
+avoid|避ける
+consider|よく考える
+describe|描写する
+encourage|励ます
+establish|設立する
+improve|改善する
+include|含む
+maintain|維持する
+prefer|〜の方を好む
+prevent|防ぐ
+provide|提供する
+reduce|減らす
+require|必要とする
+suggest|提案する
+survive|生き残る
+recognize|認識する
+compare|比較する
+respond|反応する
+attract|引きつける
+ancient|古代の
+available|利用できる
+efficient|効率的な
+entire|全体の
+essential|不可欠な
+familiar|よく知られた
+obvious|明らかな
+rapid|急速な
+similar|似ている
+valuable|価値のある
+ability|能力
+advantage|利点
+attitude|態度
+benefit|利益
+community|地域社会
+evidence|証拠
+opportunity|機会
+population|人口
+research|研究
+resource|資源`,
+lv3:`abandon|捨てる・断念する
+acquire|獲得する
+allocate|割り当てる
+anticipate|予期する
+assess|評価する
+comply|従う
+deteriorate|悪化する
+emphasize|強調する
+enhance|高める
+facilitate|促進する
+implement|実行する
+inhibit|抑制する
+negotiate|交渉する
+postpone|延期する
+reimburse|払い戻す
+verify|確認する
+adequate|適切な
+ambiguous|あいまいな
+comprehensive|包括的な
+considerable|かなりの
+inevitable|避けられない
+mandatory|義務的な
+preliminary|予備の
+reluctant|気が進まない
+substantial|相当な
+tentative|仮の
+versatile|多才な
+feasible|実現可能な
+diligent|勤勉な
+compensation|補償
+consensus|合意
+deadline|締め切り
+inventory|在庫
+merchandise|商品
+perspective|観点
+procedure|手続き
+revenue|収益
+subsidy|補助金
+warranty|保証
+incentive|奨励金・動機づけ`
+};
+const parse = (txt, sepRe) => txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+  const m = l.match(sepRe); if (!m) return null;
+  const w = l.slice(0, m.index).trim(), j = l.slice(m.index + m[0].length).trim();
+  return (w && j) ? { w, j } : null;
+}).filter(Boolean);
+const SETS = {};
+for (const k in RAW) SETS[k] = parse(RAW[k], /\|/);
+SETS.all = [...SETS.lv1, ...SETS.lv2, ...SETS.lv3];
+
+/* ===================== 役・リール ===================== */
+const SYM = {
+  seven:{ html:'<span class="s-seven">7</span>', name:'セブン', mult:30, w:2 },
+  bar:  { html:'<span class="s-bar">BAR</span>', name:'バー', mult:15, w:5 },
+  star: { html:'<span class="s-star">★</span>', name:'スター', mult:10, w:9 },
+  bell: { html:'🔔', name:'ベル', mult:5, w:18 },
+  melon:{ html:'🍉', name:'スイカ', mult:3, w:26 },
+  cherry:{ html:'🍒', name:'チェリー', mult:2, w:40 },
+};
+const TIERS = ['seven','bar','star','bell','melon','cherry'];
+const STRIPS = [
+  ['seven','cherry','melon','bell','star','cherry','bar','melon','bell','cherry','star','melon'],
+  ['cherry','seven','bell','melon','cherry','star','melon','bar','cherry','bell','melon','star'],
+  ['melon','cherry','star','seven','bell','melon','cherry','bar','bell','cherry','star','melon'],
+];
+
+/* ===================== 保存 ===================== */
+const KEY = 'wordslot.v1';
+const DEF = { coins:100, best:100, combo:0, maxCombo:0, fever:0, answered:0, correct:0,
+  mode:'en2ja', set:'lv1', time:10, sound:true, speak:true, custom:'', words:{} };
+let S = { ...DEF };
+try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = { ...DEF, ...d, words: d.words || {} }; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const BET = 10;
+
+/* ===================== DOM ===================== */
+const $ = id => document.getElementById(id);
+const el = { coins:$('coins'), prompt:$('prompt'), sub:$('sub'), lcd:$('lcd'), tag:$('lcdTag'), speak:$('speakBtn'),
+  timer:$('timerBar'), spin:$('spinBtn'), reach:$('reach'), banner:$('banner'), cab:$('cabinet'),
+  combo:$('comboV'), comboM:$('comboM'), fever:$('feverV'), feverM:$('feverM'),
+  hist:$('history'), histEmpty:$('historyEmpty'), weak:$('weak'), weakEmpty:$('weakEmpty') };
+const choiceBtns = [...document.querySelectorAll('.choice')];
+
+/* ===================== 効果音 ===================== */
+let AC = null;
+function audio(){ if (!S.sound) return null; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; } return AC; }
+function tone(f, dur, type='square', vol=.06, at=0, f2=null){
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  lever(){ tone(220,.08,'square',.05); tone(330,.12,'square',.05,.06,660); },
+  tick(){ tone(1900,.012,'square',.018); },
+  stop(){ tone(110,.09,'square',.09); tone(70,.12,'sine',.12); },
+  ok(){ tone(988,.1,'triangle',.08); tone(1319,.22,'triangle',.08,.09); },
+  ng(){ tone(180,.32,'sawtooth',.06,0,90); },
+  reach(){ for (let i=0;i<4;i++) tone(520+i*140,.14,'sawtooth',.05,i*.12,900+i*160); },
+  win(big){ const n = big ? [523,659,784,1047,784,1047,1319,1568] : [784,988,1175,1568];
+    n.forEach((f,i)=>tone(f,.16,'triangle',.07,i*(big?.11:.08))); },
+  coin(){ tone(2093,.05,'square',.025); },
+  roll(){ tone(1200 + Math.random()*600,.02,'square',.015); },
+};
+
+/* ===================== 読み上げ ===================== */
+function speak(word){
+  try {
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(word); u.lang = 'en-US'; u.rate = .9;
+    const v = speechSynthesis.getVoices().find(v => /^en(-|_)US/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+/* ===================== リール ===================== */
+const SPEED = 22; // セル/秒
+const K = 4;      // easeOutBack(c1=1) の初速係数
+const easeOutBack = t => { const c1 = 1, c3 = 2; return 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2); };
+class Reel {
+  constructor(root, strip){
+    this.root = root; this.strip = strip; this.n = strip.length; this.el = root.querySelector('.strip');
+    this.el.innerHTML = [0,1,2].map(() => strip.map(s => `<div class="cell">${SYM[s].html}</div>`).join('')).join('');
+    this.cells = [...this.el.children];
+    this.pos = Math.floor(Math.random()*this.n); this.speed = 0; this.target = SPEED; this.state = 'idle';
+    this.lastTick = Math.floor(this.pos);
+    this.render();
+  }
+  get cellH(){ return this.cells[0].getBoundingClientRect().height || 70; }
+  render(){
+    const n = this.n, u = ((-this.pos % n) + n) % n;
+    this.el.style.transform = `translateY(${-(n + u - 1) * this.cellH}px)`;
+    this.el.classList.toggle('blur', this.speed > 12);
+  }
+  start(){ this.state = 'spin'; this.target = SPEED; this.clearHit(); }
+  slow(v){ this.target = v; }
+  stop(idx){
+    return new Promise(res => {
+      const n = this.n, v = Math.max(this.speed, 2);
+      const minDist = v * .45 / K;
+      const base = this.pos + minDist, r = (n - idx) % n;
+      this.goal = base + (((r - base) % n) + n) % n;
+      this.resolve = res; this.state = 'approach'; this.stopIdx = idx;
+    });
+  }
+  update(dt, now){
+    if (this.state === 'spin' || this.state === 'approach'){
+      this.speed += (this.target - this.speed) * Math.min(1, dt * (this.target < this.speed ? 2.2 : 6));
+      if (this.state === 'approach'){
+        const dist = this.goal - this.pos, d = K * dist / this.speed;
+        if (d <= 1.0){ this.state = 'ease'; this.e0 = now; this.p0 = this.pos; this.ed = Math.max(.25, d) * 1000; }
+        else this.pos += this.speed * dt;
+      } else this.pos += this.speed * dt;
+    }
+    if (this.state === 'ease'){
+      const t = Math.min(1, (now - this.e0) / this.ed);
+      this.pos = this.p0 + (this.goal - this.p0) * easeOutBack(t);
+      this.speed = t < 1 ? 6 : 0;
+      if (t >= 1){
+        this.pos = this.goal; this.pos -= this.n * Math.floor(this.pos / this.n);
+        this.state = 'idle'; this.speed = 0; sfx.stop();
+        const r = this.resolve; this.resolve = null; r && r();
+      }
+    }
+    const fl = Math.floor(this.pos);
+    if (fl !== this.lastTick){ this.lastTick = fl; if (this.speed > 0 && this.speed < 10) sfx.tick(); }
+    this.render();
+  }
+  centerCell(){ return this.cells[this.n + this.stopIdx]; }
+  hit(){ this.centerCell().classList.add('hit'); }
+  clearHit(){ this.cells.forEach(c => c.classList.remove('hit')); }
+  indexOf(sym){ const ids = this.strip.map((s,i)=>s===sym?i:-1).filter(i=>i>=0); return ids[Math.floor(Math.random()*ids.length)]; }
+}
+const reels = [...document.querySelectorAll('.reel')].map((r,i) => new Reel(r, STRIPS[i]));
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  reels.forEach(r => r.update(dt, now));
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.addEventListener('resize', () => reels.forEach(r => r.render()));
+
+/* ===================== マーキーランプ ===================== */
+const marquee = $('marquee');
+marquee.innerHTML = Array.from({length:16}, () => '<i></i>').join('');
+const lamps = [...marquee.children];
+let lampStep = 0;
+setInterval(() => {
+  lampStep++;
+  const fever = S.fever > 0 || el.cab.classList.contains('fever');
+  lamps.forEach((l,i) => {
+    const on = fever ? ((i + lampStep) % 3 === 0) : ((i + lampStep) % 4 < 2);
+    l.classList.toggle('on', on);
+    if (fever) l.style.setProperty('--h', (i * 22 + lampStep * 30) % 360);
+  });
+}, S.fever > 0 ? 120 : 260);
+
+/* ===================== 出題 ===================== */
+const recent = [];
+function pool(){
+  if (S.set === 'custom'){
+    const c = parse(S.custom, /[\t,\uFF0C:\uFF1A|]/);
+    if (c.length >= 4) return c;
+    toast('マイ単語帳が4語未満のため、すべての単語から出題します');
+    return SETS.all;
+  }
+  if (S.set === 'weak'){
+    const all = [...SETS.all, ...parse(S.custom, /[\t,\uFF0C:\uFF1A|]/)];
+    const w = all.filter(x => { const s = S.words[x.w]; return s && s.m > s.h * .5; });
+    if (w.length >= 4) return w;
+    toast('苦手な単語がまだ4語未満です。すべての単語から出題します');
+    return SETS.all;
+  }
+  return SETS[S.set] || SETS.lv1;
+}
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+function weightOf(x){ const s = S.words[x.w]; if (!s) return 1.2; return Math.max(.35, 1 + 2.2*s.m - .6*s.h); }
+function pickQuestion(){
+  const P = pool();
+  let cand = P.filter(x => !recent.includes(x.w));
+  if (cand.length < 1) cand = P;
+  const tot = cand.reduce((a,x)=>a+weightOf(x),0);
+  let r = Math.random()*tot, item = cand[0];
+  for (const x of cand){ r -= weightOf(x); if (r <= 0){ item = x; break; } }
+  recent.push(item.w); if (recent.length > Math.min(6, P.length - 1)) recent.shift();
+  const en = S.mode === 'en2ja';
+  const key = x => en ? x.j : x.w;
+  const src = P.length >= 4 ? P : SETS.all;
+  const seen = new Set([key(item)]);
+  const ds = [];
+  for (const x of shuffle([...src])){ if (ds.length >= 3) break; if (!seen.has(key(x))){ seen.add(key(x)); ds.push(x); } }
+  const opts = shuffle([item, ...ds]);
+  return { item, prompt: en ? item.w : item.j, opts: opts.map(key), answer: opts.indexOf(item) };
+}
+
+/* ===================== 進行 ===================== */
+let phase = 'idle', Q = null, timerStart = 0, timerRAF = 0, feverRound = false;
+
+function render(){
+  el.coins.textContent = S.coins;
+  el.combo.textContent = S.combo;
+  el.comboM.classList.toggle('hot', S.combo >= 3);
+  el.fever.textContent = S.fever;
+  el.feverM.classList.toggle('hot', S.fever > 0);
+  el.cab.classList.toggle('fever', S.fever > 0 || feverRound);
+  const canSpin = phase === 'idle';
+  el.spin.disabled = !canSpin;
+  if (canSpin && S.coins < BET){
+    el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+100枚もらって続ける</small>';
+  } else {
+    el.spin.classList.remove('refill'); el.spin.innerHTML = `SPIN<small>${BET}枚かけて出題</small>`;
+  }
+  $('stRate').textContent = S.answered ? Math.round(S.correct / S.answered * 100) + '%' : '—';
+  $('stCount').textContent = S.answered;
+  $('stCombo').textContent = S.maxCombo;
+  $('stBest').textContent = S.best;
+}
+
+function setChoices(opts){
+  choiceBtns.forEach((b,i) => {
+    b.className = 'choice' + (opts ? '' : ' idle');
+    b.disabled = !opts;
+    b.querySelector('.t').textContent = opts ? opts[i] : '—';
+  });
+}
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function spin(){
+  if (phase !== 'idle') return;
+  audio();
+  if (S.coins < BET){ S.coins += 100; save(); render(); sfx.win(false); toast('コインを100枚補充しました'); return; }
+  phase = 'rolling';
+  S.coins -= BET;
+  feverRound = S.fever > 0; if (feverRound) S.fever--;
+  save(); render();
+  el.reach.hidden = true; el.banner.hidden = true; el.lcd.dataset.lamp = '';
+  el.speak.hidden = true; setChoices(null);
+  sfx.lever();
+  reels.forEach((r,i) => setTimeout(() => r.start(), i*90));
+
+  Q = pickQuestion();
+  const P = pool();
+  el.tag.textContent = feverRound ? 'FEVER ×2' : 'QUESTION';
+  el.sub.textContent = '';
+  el.prompt.classList.add('roll');
+  el.prompt.classList.toggle('ja', S.mode === 'ja2en');
+  for (let i = 0; i < 9; i++){
+    const x = P[Math.floor(Math.random()*P.length)];
+    el.prompt.textContent = S.mode === 'en2ja' ? x.w : x.j;
+    sfx.roll();
+    await wait(45 + i*9);
+  }
+  el.prompt.classList.remove('roll');
+  el.prompt.textContent = Q.prompt;
+  el.sub.textContent = S.mode === 'en2ja' ? '意味を選んでください' : '英単語を選んでください';
+  el.speak.hidden = S.mode !== 'en2ja';
+  setChoices(Q.opts);
+  phase = 'question';
+  render();
+  if (S.speak && S.mode === 'en2ja') speak(Q.item.w);
+  startTimer();
+}
+
+function startTimer(){
+  cancelAnimationFrame(timerRAF);
+  el.timer.style.transform = 'scaleX(0)';
+  if (!+S.time) return;
+  timerStart = performance.now();
+  const lim = S.time * 1000;
+  const step = now => {
+    if (phase !== 'question') return;
+    const left = 1 - (now - timerStart) / lim;
+    el.timer.style.transform = `scaleX(${Math.max(0,left)})`;
+    el.timer.classList.toggle('low', left < .3);
+    if (left <= 0){ answer(-1); return; }
+    timerRAF = requestAnimationFrame(step);
+  };
+  timerRAF = requestAnimationFrame(step);
+}
+
+function drawTier(){
+  const boost = 1 + Math.min(S.combo, 12) * .22;
+  const ws = TIERS.map(t => SYM[t].w * (t === 'cherry' || t === 'melon' ? 1 : boost));
+  let r = Math.random() * ws.reduce((a,b)=>a+b,0);
+  for (let i=0;i<TIERS.length;i++){ r -= ws[i]; if (r <= 0) return TIERS[i]; }
+  return 'cherry';
+}
+function lampFor(tier){
+  const r = Math.random();
+  switch (tier){
+    case 'seven': return r < .5 ? 'rainbow' : 'red';
+    case 'bar': return r < .6 ? 'red' : 'green';
+    case 'star': return r < .5 ? 'green' : (r < .8 ? 'red' : 'blue');
+    case 'bell': return r < .55 ? 'blue' : (r < .8 ? 'green' : '');
+    case 'melon': return r < .3 ? 'blue' : '';
+    default: return r < .08 ? 'blue' : '';
+  }
+}
+
+async function answer(i){
+  if (phase !== 'question') return;
+  phase = 'stopping';
+  cancelAnimationFrame(timerRAF);
+  const ok = i === Q.answer, timeout = i === -1;
+  choiceBtns.forEach((b,k) => {
+    b.disabled = true;
+    if (k === Q.answer) b.classList.add('correct');
+    else if (k === i) b.classList.add('wrong');
+    else b.classList.add('dim');
+  });
+
+  // 成績
+  const ws = S.words[Q.item.w] || (S.words[Q.item.w] = { m:0, h:0 });
+  if (ok) ws.h++; else ws.m++;
+  S.answered++; if (ok) S.correct++;
+  S.combo = ok ? S.combo + 1 : 0;
+  S.maxCombo = Math.max(S.maxCombo, S.combo);
+  addHistory(Q.item, ok);
+
+  const answerText = S.mode === 'en2ja' ? `${Q.item.w} = ${Q.item.j}` : `${Q.item.j} = ${Q.item.w}`;
+  let tier = null;
+  if (ok){
+    sfx.ok();
+    tier = drawTier();
+    el.tag.textContent = '正解!';
+    el.sub.innerHTML = `<span class="ok">○ 正解</span> ・ ${esc(answerText)}`;
+    el.lcd.dataset.lamp = lampFor(tier);
+  } else {
+    sfx.ng();
+    el.tag.textContent = timeout ? 'TIME UP' : 'MISS';
+    el.sub.innerHTML = `<span class="ng">${timeout ? '時間切れ' : '× 不正解'}</span> ・ 正解は ${esc(answerText)}`;
+    if (S.mode === 'ja2en') el.speak.hidden = false;
+  }
+  if (!ok && S.speak) speak(Q.item.w);
+  render();
+
+  // 停止目
+  let idx;
+  if (tier){ idx = reels.map(r => r.indexOf(tier)); }
+  else {
+    do { idx = reels.map(r => Math.floor(Math.random()*r.n)); }
+    while (reels[0].strip[idx[0]] === reels[1].strip[idx[1]]);
+  }
+  const isReach = tier && ['seven','bar','star'].includes(tier);
+
+  await wait(ok ? 380 : 200);
+  await reels[0].stop(idx[0]);
+  await wait(110);
+  await reels[1].stop(idx[1]);
+  if (isReach){
+    el.reach.hidden = false; sfx.reach();
+    reels[2].slow(tier === 'seven' ? 3.2 : 4.5);
+    await wait(tier === 'seven' ? 2100 : 1500);
+  } else await wait(110);
+  await reels[2].stop(idx[2]);
+  el.reach.hidden = true;
+
+  if (tier){
+    reels.forEach(r => r.hit());
+    const mult = SYM[tier].mult * (feverRound ? 2 : 1);
+    const pay = BET * mult;
+    if (tier === 'seven'){ S.fever += 5; }
+    showWin(tier, pay);
+    await countUp(pay);
+  } else {
+    el.prompt.textContent = Q.prompt;
+  }
+  S.best = Math.max(S.best, S.coins);
+  feverRound = false;
+  save();
+  renderWeak();
+  phase = 'idle';
+  render();
+  el.spin.focus({ preventScroll:true });
+}
+
+function showWin(tier, pay){
+  const big = ['seven','bar','star'].includes(tier);
+  sfx.win(big);
+  el.tag.textContent = `${SYM[tier].name}揃い`;
+  if (big){
+    const d = el.banner.firstElementChild;
+    d.innerHTML = tier === 'seven' ? `BIG BONUS<small>+${pay}枚 ・ FEVER 5回</small>` : `${tier === 'bar' ? 'BAR BONUS' : 'STAR WIN'}<small>+${pay}枚</small>`;
+    el.banner.hidden = false;
+    el.cab.classList.remove('flash'); void el.cab.offsetWidth; el.cab.classList.add('flash');
+    burst(tier === 'seven' ? 140 : 70);
+    setTimeout(() => { el.banner.hidden = true; }, 2200);
+  }
+}
+async function countUp(pay){
+  const steps = Math.min(30, pay / BET * 2), per = pay / steps;
+  let got = 0;
+  for (let i = 0; i < steps; i++){
+    const add = Math.round(per * (i+1)) - got; got += add; S.coins += add;
+    el.coins.textContent = S.coins; sfx.coin();
+    await wait(28);
+  }
+}
+
+/* ===================== 履歴・苦手 ===================== */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const history = [];
+function addHistory(item, ok){
+  history.unshift({ item, ok }); if (history.length > 8) history.pop();
+  el.hist.innerHTML = history.map((h,i) => `<li><span class="mk ${h.ok?'ok':'ng'}">${h.ok?'○':'×'}</span><span class="w"><b>${esc(h.item.w)}</b><span>${esc(h.item.j)}</span></span><button class="mini" type="button" data-say="${esc(h.item.w)}">発音</button></li>`).join('');
+  el.histEmpty.hidden = history.length > 0;
+}
+function renderWeak(){
+  const all = new Map([...SETS.all, ...parse(S.custom, /[\t,\uFF0C:\uFF1A|]/)].map(x => [x.w, x]));
+  const list = Object.entries(S.words).filter(([w,s]) => s.m > 0 && all.has(w))
+    .sort((a,b) => (b[1].m - b[1].h*.5) - (a[1].m - a[1].h*.5)).slice(0, 8);
+  el.weak.innerHTML = list.map(([w,s]) => `<li><span class="mk ng">×</span><span class="w"><b>${esc(w)}</b><span>${esc(all.get(w).j)}</span></span><span><span class="cnt">${s.m}回</span><button class="mini" type="button" data-say="${esc(w)}">発音</button></span></li>`).join('');
+  el.weakEmpty.hidden = list.length > 0;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) speak(b.dataset.say); });
+
+/* ===================== 配当表 ===================== */
+$('paytable').innerHTML = TIERS.map(t => `<div class="sy">${[0,1,2].map(()=>`<span class="cell">${SYM[t].html}</span>`).join('')}</div><span class="nm">${SYM[t].name}</span><b>×${SYM[t].mult}<small style="color:var(--muted)"> (${BET*SYM[t].mult}枚)</small></b>`).join('');
+
+/* ===================== 演出:コイン吹雪 ===================== */
+const fx = $('fx'), cx = fx.getContext('2d');
+let parts = [], fxOn = false;
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sizeFx(){ const d = window.devicePixelRatio || 1; fx.width = innerWidth*d; fx.height = innerHeight*d; cx.setTransform(d,0,0,d,0,0); }
+sizeFx(); addEventListener('resize', sizeFx);
+function burst(n){
+  if (reduce) return;
+  const r = el.cab.getBoundingClientRect();
+  for (let i=0;i<n;i++) parts.push({ x:r.left + r.width/2, y:r.top + r.height*.45, vx:(Math.random()-.5)*14, vy:-Math.random()*15-4, r:5+Math.random()*6, a:Math.random()*6, va:(Math.random()-.5)*.4, life:1 });
+  if (!fxOn){ fxOn = true; requestAnimationFrame(fxLoop); }
+}
+function fxLoop(){
+  cx.clearRect(0,0,innerWidth,innerHeight);
+  parts = parts.filter(p => p.y < innerHeight + 30);
+  for (const p of parts){
+    p.vy += .45; p.x += p.vx; p.y += p.vy; p.a += p.va;
+    const w = Math.abs(Math.cos(p.a)) * p.r;
+    cx.fillStyle = '#f7dd95'; cx.beginPath(); cx.ellipse(p.x, p.y, w + .5, p.r, 0, 0, Math.PI*2); cx.fill();
+    cx.fillStyle = '#b07d22'; cx.beginPath(); cx.ellipse(p.x, p.y, (w + .5)*.6, p.r*.6, 0, 0, Math.PI*2); cx.fill();
+  }
+  if (parts.length) requestAnimationFrame(fxLoop); else { fxOn = false; cx.clearRect(0,0,innerWidth,innerHeight); }
+}
+
+/* ===================== トースト ===================== */
+let toastT = 0;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+
+/* ===================== 設定 ===================== */
+const ov = $('settings');
+function openSettings(){
+  $('modeEn').checked = S.mode === 'en2ja'; $('modeJa').checked = S.mode === 'ja2en';
+  $('setSel').value = S.set; $('timeSel').value = String(S.time);
+  $('soundChk').checked = S.sound; $('speakChk').checked = S.speak;
+  $('customTxt').value = S.custom;
+  resetArmed = false; $('resetBtn').classList.remove('armed'); $('resetBtn').textContent = '成績とコインをリセット';
+  ov.hidden = false; $('closeSettings').focus();
+}
+function closeSettings(){
+  S.mode = $('modeJa').checked ? 'ja2en' : 'en2ja';
+  S.set = $('setSel').value; S.time = +$('timeSel').value;
+  S.sound = $('soundChk').checked; S.speak = $('speakChk').checked;
+  S.custom = $('customTxt').value;
+  if (S.set === 'custom' && parse(S.custom, /[\t,\uFF0C:\uFF1A|]/).length < 4) toast('マイ単語帳は4語以上登録してください');
+  save(); renderWeak(); render(); ov.hidden = true;
+}
+let resetArmed = false;
+$('resetBtn').addEventListener('click', () => {
+  if (!resetArmed){ resetArmed = true; $('resetBtn').classList.add('armed'); $('resetBtn').textContent = 'もう一度押すとリセット'; return; }
+  const keep = { mode:S.mode, set:S.set, time:S.time, sound:S.sound, speak:S.speak, custom:S.custom };
+  S = { ...DEF, ...keep, words:{} }; history.length = 0; el.hist.innerHTML = ''; el.histEmpty.hidden = false;
+  save(); renderWeak(); render(); ov.hidden = true; toast('成績とコインをリセットしました');
+});
+$('openSettings').addEventListener('click', () => { if (phase === 'idle') openSettings(); else toast('回転中は設定を開けません'); });
+$('closeSettings').addEventListener('click', closeSettings);
+ov.addEventListener('click', e => { if (e.target === ov) closeSettings(); });
+
+/* ===================== 入力 ===================== */
+el.spin.addEventListener('click', spin);
+choiceBtns.forEach(b => b.addEventListener('click', () => answer(+b.dataset.i)));
+el.speak.addEventListener('click', () => Q && speak(Q.item.w));
+document.addEventListener('keydown', e => {
+  if (!ov.hidden){ if (e.key === 'Escape') closeSettings(); return; }
+  if (e.target.closest && e.target.closest('textarea,select,input')) return;
+  if ((e.code === 'Space' || e.key === 'Enter') && phase === 'idle'){ e.preventDefault(); spin(); }
+  else if (e.code === 'Space') e.preventDefault();
+  else if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
+  else if ((e.key === 's' || e.key === 'S') && Q) speak(Q.item.w);
+});
+
+renderWeak(); render();
+})();
+</script>
+</body>
+</html>
