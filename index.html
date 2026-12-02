@@ -24,10 +24,9 @@
   --f-display:"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif;
   --f-lcd:"DotGothic16","Osaka-Mono",ui-monospace,monospace;
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
-  --cell:70px;
+  --cell:clamp(44px,calc((100dvh - 600px) / 3),70px);
   color-scheme:dark;
 }
-@media (max-width:520px){:root{--cell:58px}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{
@@ -53,7 +52,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .mode-chip{font-family:var(--f-lcd);font-size:12px;letter-spacing:.1em;border:1px solid var(--line);border-radius:999px;padding:3px 10px;color:var(--muted)}
 
 .app{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:minmax(0,540px) minmax(0,1fr);gap:24px;align-items:start}
-@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.cabinet{max-width:540px;margin:0 auto;width:100%}}
+@media (max-width:999px){.app{grid-template-columns:minmax(0,1fr)}.cabinet{max-width:540px;margin:0 auto;width:100%}}
 
 /* ---- Cabinet ---- */
 .cabinet{position:relative;background:linear-gradient(180deg,var(--cab) 0%,var(--cab-deep) 100%);border:3px solid var(--brass);border-radius:24px;padding:14px 14px 18px;box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),inset 0 2px 0 9px rgba(247,221,149,.08),0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;transition:box-shadow .4s,border-color .4s,background .4s}
@@ -65,7 +64,9 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .marquee.party i.on{background:hsl(var(--h,0) 95% 62%);box-shadow:0 0 12px hsl(var(--h,0) 95% 62%)}
 
 .dotframe{position:relative;background:#050202;border:3px solid #000;border-radius:10px;padding:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 0 0 2px var(--brass-lo)}
-#dot{display:block;width:100%;aspect-ratio:64/24;height:auto}
+#dot{display:block;width:100%;max-width:calc(20dvh * 64 / 24);margin:0 auto;aspect-ratio:64/24;height:auto}
+.cab-l,.cab-r{display:contents}
+
 
 .window{position:relative;background:#0b0406;border:3px solid var(--brass);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;box-shadow:inset 0 0 0 3px #000}
 .reel{position:relative;height:calc(var(--cell)*3);overflow:hidden;background:var(--ivory);border-radius:6px}
@@ -217,6 +218,47 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;background:#0e0608;border:1px solid var(--brass);color:var(--text);padding:10px 16px;border-radius:10px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:40}
 
+/* ---- 画面に収める:スマホ ---- */
+@media (max-width:600px){
+  :root{--cell:clamp(40px,calc((100dvh - 545px) / 3),58px)}
+  body{padding-block:8px 32px}
+  .top{margin-bottom:8px;gap:8px}
+  .brand{font-size:20px}.brand small,.mode-chip{display:none}
+  .coins{padding:2px 10px 2px 4px}.coins b{font-size:18px}.coin-ico{width:20px;height:20px}
+  .icon-btn{padding:4px 10px;font-size:13px}
+  .cabinet{padding:8px;gap:8px;border-radius:16px}
+  .marquee{display:none}
+  .dotframe{padding:3px;border-width:2px}
+  #dot{max-width:calc(12dvh * 64 / 24)}
+  .window{padding:6px;gap:6px;border-width:2px}
+  .lines{inset:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
+  .stops{padding:0 8px}
+  .stopb{aspect-ratio:2.8/1;width:min(100%,84px);font-size:12px;box-shadow:0 3px 0 #1a0a0a}
+  .meter{padding:1px 8px}.meter b{font-size:15px}.meter span{font-size:10px}
+  .quiz{padding:6px 10px 8px}
+  .qtag,.qspeak{top:3px;font-size:11px}
+  .prompt{font-size:clamp(20px,6vw,28px);margin-top:14px}
+  .prompt.ja{font-size:clamp(18px,5vw,24px)}
+  .sub{font-size:12px;min-height:1.4em;line-height:1.4}
+  .choices{gap:6px}
+  .choice{min-height:42px;font-size:14px;padding:5px 8px;gap:6px;box-shadow:0 3px 0 var(--ivory-shade)}
+  .choice .k{width:20px;height:20px;font-size:12px}
+  .spin{padding:7px 12px;font-size:20px;border-radius:12px;box-shadow:0 4px 0 #5a3c10,inset 0 2px 0 rgba(255,255,255,.6)}
+  .spin small{font-size:10px}
+  .keys{display:none}
+}
+/* ---- 画面に収める:横長の画面はリールと回答を左右に ---- */
+@media (min-width:1000px){
+  :root{--cell:clamp(48px,calc((100dvh - 480px) / 3),76px)}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .cabinet{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);column-gap:18px;row-gap:10px;align-items:start}
+  .marquee{grid-column:1 / -1}
+  .cab-l,.cab-r{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .cab-r{position:sticky;top:0}
+  #dot{max-width:calc(22dvh * 64 / 24)}
+  .side{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+}
+
 @media (prefers-reduced-motion:reduce){
   .cell.hit,.cabinet.flash,.banner div,.stopb.on{animation:none}
   .strip.blur{filter:none}
@@ -235,6 +277,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
   <section class="cabinet" id="cabinet" aria-label="スロット台">
     <div class="marquee" id="marquee" aria-hidden="true"></div>
 
+    <div class="cab-l">
     <div class="dotframe"><canvas id="dot" aria-label="ドット表示"></canvas></div>
 
     <div class="window" id="window">
@@ -259,6 +302,9 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
       <div class="meter" id="m2"><span id="m2k">G数</span><b id="m2v">0</b></div>
       <div class="meter" id="m3"><span id="m3k">天井まで</span><b id="m3v">600</b></div>
     </div>
+    </div>
+
+    <div class="cab-r">
 
     <div class="quiz quizonly" id="quiz" aria-live="polite">
       <div class="qtag" id="qtag">QUESTION</div>
@@ -266,7 +312,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>発音
       </button>
       <div class="prompt" id="prompt">PUSH SPIN</div>
-      <div class="sub" id="sub">答えてからSTOPで止める。難しい問題の正解ほどレア役のチャンス</div>
+      <div class="sub" id="sub">答えてからSTOPで止める。Lv.3正解は50%でレア役</div>
       <div class="timer"><i id="timerBar"></i></div>
     </div>
     <p class="slotmsg" id="slotmsg" hidden>SPINでレバーオン → STOPで止める</p>
@@ -280,6 +326,7 @@ textarea{min-height:110px;resize:vertical;font-size:14px}
 
     <button class="spin" id="spinBtn" type="button">SPIN<small>3枚</small></button>
     <p class="keys"><kbd>Space</kbd> スピン/順にストップ ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>1</kbd>〜<kbd>3</kbd> ストップ</p>
+    </div>
 
     <div class="banner" id="banner" hidden><div></div></div>
   </section>
@@ -436,7 +483,67 @@ problem|問題
 reason|理由
 weather|天気
 village|村
-health|健康`,
+health|健康
+answer|答える
+build|建てる
+catch|捕まえる
+change|変える
+clean|掃除する
+climb|登る
+collect|集める
+cook|料理する
+cry|泣く
+draw|描く
+drive|運転する
+enjoy|楽しむ
+fail|失敗する
+fill|満たす
+follow|ついていく・従う
+grow|成長する
+hope|望む
+hurry|急ぐ
+join|参加する
+laugh|笑う
+lose|失う
+miss|逃す・恋しく思う
+move|動かす
+offer|申し出る
+pass|通り過ぎる
+plan|計画する
+promise|約束する
+receive|受け取る
+return|戻る
+save|救う・節約する
+send|送る
+share|共有する
+shout|叫ぶ
+solve|解決する
+spend|過ごす・使う
+succeed|成功する
+throw|投げる
+understand|理解する
+visit|訪れる
+win|勝つ
+angry|怒った
+busy|忙しい
+cheap|安い
+clever|賢い
+dark|暗い
+easy|簡単な
+empty|空っぽの
+foreign|外国の
+free|自由な・無料の
+heavy|重い
+hungry|空腹の
+interesting|興味深い
+modern|現代の
+necessary|必要な
+poor|貧しい
+safe|安全な
+simple|単純な
+special|特別な
+tired|疲れた
+useful|役に立つ`,
 2:`achieve|達成する
 avoid|避ける
 consider|よく考える
@@ -476,7 +583,67 @@ evidence|証拠
 opportunity|機会
 population|人口
 research|研究
-resource|資源`,
+resource|資源
+admire|称賛する
+announce|発表する
+apply|申し込む・応用する
+argue|議論する
+arrange|手配する・並べる
+belong|属する
+complain|不平を言う
+concentrate|集中する
+confirm|確かめる
+contribute|貢献する
+convince|納得させる
+deny|否定する
+depend|頼る・依存する
+determine|決定する
+develop|発達させる・開発する
+earn|稼ぐ
+expand|拡大する
+express|表現する
+identify|特定する
+imagine|想像する
+indicate|示す
+influence|影響を与える
+involve|巻き込む・関わらせる
+manage|やり遂げる・管理する
+obtain|手に入れる
+occur|起こる
+predict|予測する
+produce|生産する
+protest|抗議する
+realize|気づく・実現する
+reflect|反映する
+replace|取り替える
+represent|代表する・表す
+reveal|明らかにする
+satisfy|満足させる
+accurate|正確な
+anxious|不安な
+aware|気づいている
+capable|能力がある
+constant|絶え間ない
+convenient|便利な
+curious|好奇心の強い
+enormous|巨大な
+equal|等しい
+flexible|柔軟な
+generous|気前のよい
+humble|謙虚な
+independent|独立した
+medical|医療の
+negative|否定的な
+positive|前向きな
+private|私的な
+responsible|責任がある
+sudden|突然の
+typical|典型的な
+agriculture|農業
+authority|権威・当局
+crisis|危機
+custom|習慣
+democracy|民主主義`,
 3:`abandon|捨てる・断念する
 acquire|獲得する
 allocate|割り当てる
@@ -516,7 +683,67 @@ procedure|手続き
 revenue|収益
 subsidy|補助金
 warranty|保証
-incentive|奨励金・動機づけ`
+incentive|奨励金・動機づけ
+accommodate|収容する
+acknowledge|認める
+advocate|提唱する
+alleviate|軽減する
+amend|修正する
+ascertain|突き止める
+attain|到達する
+circulate|循環する・回覧する
+collaborate|協力する
+compile|まとめる・編集する
+consolidate|統合する
+deduct|差し引く
+designate|指定する
+disclose|開示する
+discontinue|中止する
+endorse|支持する
+exempt|免除する
+expedite|迅速に処理する
+fluctuate|変動する
+forfeit|(権利などを)失う
+hinder|妨げる
+incorporate|組み込む
+intervene|介入する
+mitigate|和らげる
+outsource|外部委託する
+precede|先行する
+prohibit|禁止する
+reconcile|和解させる
+scrutinize|精査する
+undermine|弱体化させる
+waive|(権利を)放棄する
+withdraw|撤退する・引き出す
+adjacent|隣接した
+arbitrary|恣意的な
+authentic|本物の
+candid|率直な
+competent|有能な
+confidential|機密の
+consecutive|連続した
+crucial|極めて重要な
+eligible|資格のある
+exquisite|非常に美しい
+imperative|必須の
+lucrative|もうかる
+meticulous|細心の
+obsolete|時代遅れの
+prominent|著名な
+prudent|慎重な
+redundant|余分な・冗長な
+stringent|厳しい
+vulnerable|傷つきやすい
+affiliate|系列会社
+amenity|快適な設備
+apprentice|見習い
+contingency|不測の事態
+discrepancy|食い違い
+liability|法的責任・負債
+quota|割り当て量
+remittance|送金
+tenure|在職期間`
 };
 const SEP = /[\t,\uFF0C:\uFF1A|]/;
 const parse = (txt, lv) => String(txt || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
