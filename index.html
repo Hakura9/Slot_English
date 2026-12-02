@@ -11,14 +11,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <style>
-/* Layout: one pachislot cabinet (marquee lamps → amber LCD question panel → 3 reels → answer buttons → SPIN), with a side column for paytable, stats, history and weak words; stacks on phones. Single deliberate look: lacquered oxblood + brass. */
+/* Layout: pachislot cabinet (marquee → amber LCD question panel → 3 reels / 5 lines → state meters → answer buttons → SPIN) + side column (flow, roles, difficulty, stats, history, weak words). Single deliberate look: lacquered oxblood + brass; the cabinet glow changes with the game state. */
 :root{
   --wall:#160a0d; --wall-2:#2a1016;
   --cab:#6e1322; --cab-deep:#36070f;
   --brass:#d6a74a; --brass-hi:#f7dd95; --brass-lo:#8a6322;
   --ivory:#f8f1e2; --ivory-shade:#d9ccb2; --ink:#23160f;
   --lcd-bg:#1a1107; --lcd-fg:#ffb347; --lcd-dim:#9a6a2e;
-  --ok:#3fc07f; --ng:#ff5a5f; --gold:#ffd24a; --seven:#d3141d;
+  --ok:#3fc07f; --ng:#ff5a5f; --gold:#ffd24a; --seven:#d3141d; --replay:#1f5fbf;
+  --rush:#7b5cff; --zone:#ff4fd8;
   --text:#f4e9df; --muted:#c4a9ab; --panel:#22111a; --line:rgba(247,221,149,.22);
   --f-display:"Dela Gothic One","Hiragino Kaku Gothic StdN","Noto Sans JP",sans-serif;
   --f-lcd:"DotGothic16","Osaka-Mono",ui-monospace,monospace;
@@ -54,35 +55,41 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 @media (max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.cabinet{max-width:560px;margin:0 auto;width:100%}}
 
 /* ---- Cabinet ---- */
-.cabinet{position:relative;background:linear-gradient(180deg,var(--cab) 0%,var(--cab-deep) 100%);border:3px solid var(--brass);border-radius:24px;padding:14px 14px 18px;box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),inset 0 2px 0 9px rgba(247,221,149,.08),0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px}
+.cabinet{position:relative;background:linear-gradient(180deg,var(--cab) 0%,var(--cab-deep) 100%);border:3px solid var(--brass);border-radius:24px;padding:14px 14px 18px;box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),inset 0 2px 0 9px rgba(247,221,149,.08),0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px;transition:box-shadow .4s,border-color .4s}
+.cabinet.st-bonus{border-color:var(--gold);box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),0 0 0 3px rgba(255,210,74,.35),0 0 50px rgba(255,190,40,.45)}
+.cabinet.st-rush{border-color:var(--rush);box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),0 0 0 3px rgba(123,92,255,.4),0 0 60px rgba(123,92,255,.55);background:linear-gradient(180deg,#3a1460 0%,#150628 100%)}
+.cabinet.st-zone{border-color:var(--zone);box-shadow:inset 0 0 0 6px rgba(0,0,0,.22),0 0 0 3px rgba(255,79,216,.45),0 0 70px rgba(255,79,216,.6);background:linear-gradient(180deg,#5c0d4f 0%,#1d0420 100%)}
 .marquee{display:flex;justify-content:space-between;padding:0 6px}
 .marquee i{width:10px;height:10px;border-radius:50%;background:#5a3a1a;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
 .marquee i.on{background:var(--gold);box-shadow:0 0 10px var(--gold),0 0 2px #fff inset}
-.cabinet.fever .marquee i.on{background:hsl(var(--h,0) 95% 60%);box-shadow:0 0 12px hsl(var(--h,0) 95% 60%)}
+.marquee.party i.on{background:hsl(var(--h,0) 95% 62%);box-shadow:0 0 12px hsl(var(--h,0) 95% 62%)}
 
-.lcd{position:relative;background:var(--lcd-bg);border:3px solid #050302;border-radius:12px;padding:14px 16px 12px;min-height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-family:var(--f-lcd);color:var(--lcd-fg);overflow:hidden;box-shadow:inset 0 0 30px rgba(255,170,60,.12);transition:box-shadow .25s}
+.lcd{position:relative;background:var(--lcd-bg);border:3px solid #050302;border-radius:12px;padding:14px 16px 12px;min-height:156px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-family:var(--f-lcd);color:var(--lcd-fg);overflow:hidden;box-shadow:inset 0 0 30px rgba(255,170,60,.12);transition:box-shadow .25s}
 .lcd::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px)}
 .lcd[data-lamp="blue"]{box-shadow:inset 0 0 30px rgba(255,170,60,.12),0 0 0 3px #3aa0ff,0 0 26px #3aa0ff}
 .lcd[data-lamp="green"]{box-shadow:inset 0 0 30px rgba(255,170,60,.12),0 0 0 3px #34d27b,0 0 26px #34d27b}
 .lcd[data-lamp="red"]{box-shadow:inset 0 0 30px rgba(255,170,60,.12),0 0 0 3px #ff3344,0 0 30px #ff3344}
 .lcd[data-lamp="rainbow"]{animation:rainbow 1s linear infinite}
 @keyframes rainbow{0%{box-shadow:0 0 0 3px #ff3344,0 0 30px #ff3344}25%{box-shadow:0 0 0 3px #ffd24a,0 0 30px #ffd24a}50%{box-shadow:0 0 0 3px #34d27b,0 0 30px #34d27b}75%{box-shadow:0 0 0 3px #3aa0ff,0 0 30px #3aa0ff}100%{box-shadow:0 0 0 3px #ff3344,0 0 30px #ff3344}}
-.lcd-tag{position:absolute;left:12px;top:8px;font-size:11px;letter-spacing:.18em;color:var(--lcd-dim)}
+.lcd-tag{position:absolute;left:12px;top:8px;font-size:12px;letter-spacing:.12em;color:var(--lcd-dim)}
+.lcd-tag.lv2{color:#ffd24a}
+.lcd-tag.lv3{color:#ff6b6b;text-shadow:0 0 8px #ff3344}
+.lcd-state{position:absolute;left:50%;top:7px;transform:translateX(-50%);font-size:12px;letter-spacing:.2em;color:var(--lcd-dim)}
 .lcd-speak{position:absolute;right:8px;top:6px;z-index:2;background:transparent;border:1px solid var(--lcd-dim);color:var(--lcd-fg);border-radius:6px;padding:2px 8px;font-family:var(--f-lcd);font-size:12px;display:flex;align-items:center;gap:4px}
 .lcd-speak svg{width:14px;height:14px}
 .lcd-speak:hover{border-color:var(--lcd-fg)}
-.prompt{font-size:clamp(28px,7.5vw,46px);line-height:1.15;letter-spacing:.03em;word-break:break-word;text-shadow:0 0 12px rgba(255,170,60,.55);margin-top:10px}
+.prompt{font-size:clamp(28px,7.5vw,46px);line-height:1.15;letter-spacing:.03em;word-break:break-word;text-shadow:0 0 12px rgba(255,170,60,.55);margin-top:14px}
 .prompt.ja{font-size:clamp(24px,6vw,36px)}
 .prompt.roll{filter:blur(.6px);opacity:.75}
 .sub{font-size:14px;color:var(--lcd-dim);margin-top:4px;min-height:1.6em}
-.sub .ok{color:#7dffb0}.sub .ng{color:#ff8a8d}
+.sub .ok{color:#7dffb0}.sub .ng{color:#ff8a8d}.sub .hot{color:#ffd24a}
 .timer{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,179,71,.12)}
 .timer i{display:block;height:100%;width:100%;background:var(--lcd-fg);transform-origin:left;transform:scaleX(0)}
 .timer i.low{background:var(--ng)}
 
 .window{position:relative;background:#0b0406;border:3px solid var(--brass);border-radius:14px;padding:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;box-shadow:inset 0 0 0 3px #000}
 .reel{position:relative;height:calc(var(--cell)*3);overflow:hidden;background:var(--ivory);border-radius:6px}
-.reel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 28%,rgba(0,0,0,0) 72%,rgba(0,0,0,.55))}
+.reel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,0) 26%,rgba(0,0,0,0) 74%,rgba(0,0,0,.5))}
 .strip{will-change:transform}
 .strip.blur{filter:blur(1.4px)}
 .cell{height:var(--cell);display:grid;place-items:center;font-size:calc(var(--cell)*.56);line-height:1;user-select:none;border-bottom:1px solid rgba(0,0,0,.05)}
@@ -90,19 +97,18 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 @keyframes hit{from{background:var(--ivory)}to{background:#ffe27a}}
 .s-seven{font-family:var(--f-display);color:var(--seven);font-size:calc(var(--cell)*.74);text-shadow:2px 2px 0 #6b0006,-1px -1px 0 #fff}
 .s-bar{font-family:var(--f-display);font-size:calc(var(--cell)*.24);color:var(--ivory);background:var(--ink);padding:.28em .55em;border-radius:4px;letter-spacing:.06em;box-shadow:0 0 0 2px var(--ivory),0 0 0 4px var(--ink)}
-.s-star{color:#e8a300;font-size:calc(var(--cell)*.66);text-shadow:1px 2px 0 #8a5a00}
-.payline{position:absolute;left:4px;right:4px;top:50%;height:2px;margin-top:-1px;background:rgba(255,51,68,.7);pointer-events:none;box-shadow:0 0 8px rgba(255,51,68,.6)}
-.payline::before,.payline::after{content:"";position:absolute;top:-6px;border:7px solid transparent}
-.payline::before{left:-6px;border-left-color:#ff3344}
-.payline::after{right:-6px;border-right-color:#ff3344}
+.s-replay{font-family:var(--f-display);font-size:calc(var(--cell)*.16);color:#fff;background:var(--replay);padding:.45em .5em;border-radius:5px;letter-spacing:.04em;box-shadow:0 2px 0 #0d2f66}
+.lines{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);pointer-events:none;overflow:visible}
+.lines line{stroke:rgba(255,51,68,.28);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.lines line.mid{stroke:rgba(255,51,68,.75);stroke-width:2}
 .reach{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:var(--f-display);font-size:clamp(34px,9vw,56px);color:#fff;-webkit-text-stroke:2px #c4001a;text-shadow:0 0 18px #ff2a40,0 4px 0 #6b0006;letter-spacing:.06em}
 .reach span{animation:zoom .5s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes zoom{from{transform:scale(2.4) rotate(-6deg);opacity:0}to{transform:none;opacity:1}}
 
 .meters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.meter{background:#140709;border:1px solid var(--line);border-radius:10px;padding:4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-.meter span{font-size:11px;letter-spacing:.14em;color:var(--muted)}
-.meter b{font-family:var(--f-lcd);font-size:20px;color:var(--lcd-fg);font-variant-numeric:tabular-nums}
+.meter{background:#140709;border:1px solid var(--line);border-radius:10px;padding:4px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:6px;min-width:0}
+.meter span{font-size:11px;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
+.meter b{font-family:var(--f-lcd);font-size:19px;color:var(--lcd-fg);font-variant-numeric:tabular-nums;white-space:nowrap}
 .meter.hot b{color:var(--gold);text-shadow:0 0 10px var(--gold)}
 
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -124,10 +130,17 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .spin:disabled{filter:grayscale(.7) brightness(.6);cursor:default}
 .spin.refill{background:linear-gradient(180deg,#bfe9ff,#5fb2e6 55%,#2a6b98);color:#04223a;box-shadow:0 6px 0 #173c57,0 10px 20px rgba(0,0,0,.5)}
 .spin.refill small{color:#0c3352}
+.cabinet.st-rush .spin{background:linear-gradient(180deg,#d9ceff,#8d74ff 55%,#4a32b8);color:#1a0b4d;box-shadow:0 6px 0 #2c1a78,0 10px 20px rgba(0,0,0,.5)}
+.cabinet.st-rush .spin small{color:#241263}
+.cabinet.st-zone .spin{background:linear-gradient(180deg,#ffd0f4,#ff5fd9 55%,#a51f8a);color:#3d0533;box-shadow:0 6px 0 #6b0f59,0 10px 20px rgba(0,0,0,.5)}
+.cabinet.st-zone .spin small{color:#4f0742}
 
 .banner{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:5}
-.banner div{font-family:var(--f-display);text-align:center;font-size:clamp(40px,11vw,72px);line-height:1;color:var(--gold);-webkit-text-stroke:2px #7a3b00;text-shadow:0 0 30px #ffb000,0 6px 0 #7a3b00;animation:zoom .6s cubic-bezier(.2,1.6,.4,1) both}
-.banner small{display:block;font-size:.35em;margin-top:.3em;color:#fff;-webkit-text-stroke:0;text-shadow:0 2px 0 #7a3b00}
+.banner div{font-family:var(--f-display);text-align:center;font-size:clamp(38px,10vw,66px);line-height:1.05;color:var(--gold);-webkit-text-stroke:2px #7a3b00;text-shadow:0 0 30px #ffb000,0 6px 0 #7a3b00;animation:zoom .6s cubic-bezier(.2,1.6,.4,1) both;padding:0 8px}
+.banner div.rush{color:#e6ddff;-webkit-text-stroke:2px #3a1fa8;text-shadow:0 0 30px #7b5cff,0 6px 0 #2a1278}
+.banner div.zone{color:#ffe0f8;-webkit-text-stroke:2px #8c1474;text-shadow:0 0 30px #ff4fd8,0 6px 0 #5c0b4b}
+.banner div.plain{color:#fff;-webkit-text-stroke:0;font-size:clamp(28px,7vw,44px);text-shadow:0 0 16px #000,0 3px 0 #000}
+.banner small{display:block;font-size:.36em;margin-top:.35em;color:#fff;-webkit-text-stroke:0;text-shadow:0 2px 0 #000,0 0 10px #000}
 .cabinet.flash{animation:flash .12s 6 alternate}
 @keyframes flash{to{filter:brightness(1.6) saturate(1.4)}}
 
@@ -135,12 +148,29 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .panel h2{margin:0 0 10px;font-family:var(--f-display);font-weight:400;font-size:15px;letter-spacing:.08em;color:var(--brass-hi)}
-.pay{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center}
-.pay .sy{display:flex;gap:4px;--cell:26px}
-.pay .sy .cell{height:26px;width:26px;background:var(--ivory);border-radius:4px;font-size:16px;border:0}
-.pay .sy .s-bar{font-size:7px;padding:2px 3px;box-shadow:none}
-.pay .nm{color:var(--muted);font-size:13px}
-.pay b{font-family:var(--f-lcd);color:var(--gold);font-variant-numeric:tabular-nums;text-align:right}
+.flow{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.flow li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start}
+.flow .st{font-family:var(--f-display);font-size:12px;text-align:center;border-radius:6px;padding:3px 4px;letter-spacing:.04em}
+.flow .st.n{background:#3a2228;color:var(--text)}
+.flow .st.b{background:var(--gold);color:#3a1d00}
+.flow .st.r{background:var(--rush);color:#fff}
+.flow .st.z{background:var(--zone);color:#2a0322}
+.flow p{margin:0;font-size:13px;color:var(--muted);line-height:1.55}
+.flow p b{color:var(--text)}
+.roles{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center}
+.roles .ex{display:flex;gap:2px}
+.roles .ex>span{width:26px;height:26px;display:grid;place-items:center;background:var(--ivory);border-radius:3px;font-size:15px;overflow:hidden}
+.roles .ex .s-bar{font-size:7px;padding:2px 2px;box-shadow:none;letter-spacing:0}
+.roles .ex .s-replay{font-size:5.5px;padding:3px 1px;box-shadow:none;letter-spacing:0}
+.roles .ex .s-seven{font-size:20px;text-shadow:1px 1px 0 #6b0006}
+.roles .nm{font-size:13px;min-width:0}
+.roles .nm small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.roles .exp{font-family:var(--f-lcd);font-size:12px;color:var(--gold);white-space:nowrap}
+.diff{width:100%;border-collapse:collapse;font-size:13px}
+.diff th,.diff td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+.diff th{color:var(--muted);font-weight:500;font-size:12px}
+.diff td.n{font-family:var(--f-lcd);font-variant-numeric:tabular-nums}
+.diff tr:last-child td{border-bottom:0}
 .note{color:var(--muted);font-size:13px;margin:10px 0 0;line-height:1.6}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 @media (max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -155,6 +185,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-vis
 .list .w{min-width:0}
 .list .w b{font-weight:700;margin-right:8px;word-break:break-word}
 .list .w span{color:var(--muted);font-size:13px}
+.list .w i{font-style:normal;font-family:var(--f-lcd);font-size:11px;color:var(--gold);margin-left:6px}
 .list .cnt{font-family:var(--f-lcd);font-size:12px;color:var(--ng);margin-right:6px}
 .mini{background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--muted)}
 .mini:hover{color:var(--text);border-color:var(--brass)}
@@ -195,7 +226,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
 <header class="top">
   <div class="brand">英単語スロット<small>WORD SLOT</small></div>
   <div class="spacer"></div>
-  <div class="coins" aria-label="所持コイン"><i class="coin-ico"></i><b id="coins">100</b></div>
+  <div class="coins" aria-label="所持コイン"><i class="coin-ico"></i><b id="coins">150</b></div>
   <button class="icon-btn" id="openSettings" type="button">設定</button>
 </header>
 
@@ -205,11 +236,12 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
 
     <div class="lcd" id="lcd" aria-live="polite">
       <div class="lcd-tag" id="lcdTag">READY</div>
+      <div class="lcd-state" id="lcdState">NORMAL</div>
       <button class="lcd-speak" id="speakBtn" type="button" hidden aria-label="発音を聞く">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>発音
       </button>
       <div class="prompt" id="prompt">PUSH SPIN</div>
-      <div class="sub" id="sub">SPINで出題。正解するとリールが揃います</div>
+      <div class="sub" id="sub">正解するとリールに役が揃う。難しい問題ほどレア役のチャンス</div>
       <div class="timer"><i id="timerBar"></i></div>
     </div>
 
@@ -217,14 +249,18 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
       <div class="reel"><div class="strip"></div></div>
       <div class="reel"><div class="strip"></div></div>
       <div class="reel"><div class="strip"></div></div>
-      <div class="payline"></div>
-      <div class="reach" id="reach" hidden><span>リーチ!</span></div>
+      <svg class="lines" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="0" y1="50" x2="300" y2="50"/><line x1="0" y1="250" x2="300" y2="250"/>
+        <line x1="0" y1="20" x2="300" y2="280"/><line x1="0" y1="280" x2="300" y2="20"/>
+        <line class="mid" x1="0" y1="150" x2="300" y2="150"/>
+      </svg>
+      <div class="reach" id="reach" hidden><span id="reachTxt">リーチ!</span></div>
     </div>
 
     <div class="meters">
-      <div class="meter"><span>BET</span><b id="betV">10</b></div>
-      <div class="meter" id="comboM"><span>COMBO</span><b id="comboV">0</b></div>
-      <div class="meter" id="feverM"><span>FEVER</span><b id="feverV">0</b></div>
+      <div class="meter" id="stM"><span>STATE</span><b id="stV">通常</b></div>
+      <div class="meter" id="gM"><span>残りG</span><b id="gV">—</b></div>
+      <div class="meter" id="getM"><span>獲得</span><b id="getV">0</b></div>
     </div>
 
     <div class="choices" id="choices">
@@ -234,7 +270,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
       <button class="choice idle" type="button" disabled data-i="3"><span class="k">4</span><span class="t">—</span></button>
     </div>
 
-    <button class="spin" id="spinBtn" type="button">SPIN<small>10枚かけて出題</small></button>
+    <button class="spin" id="spinBtn" type="button">SPIN<small>3枚かけて出題</small></button>
     <p class="keys"><kbd>Space</kbd> スピン ・ <kbd>1</kbd>〜<kbd>4</kbd> 回答 ・ <kbd>S</kbd> 発音</p>
 
     <div class="banner" id="banner" hidden><div></div></div>
@@ -242,9 +278,32 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
 
   <aside class="side">
     <section class="panel">
-      <h2>配当表(正解時)</h2>
-      <div class="pay" id="paytable"></div>
-      <p class="note">不正解・時間切れはハズレ目で停止し、BETの10枚を失います。連続正解(COMBO)が続くほど上位の役が出やすくなり、7・7・7が揃うと次の5回は配当2倍のFEVERに入ります。</p>
+      <h2>ゲームの流れ</h2>
+      <ul class="flow">
+        <li><span class="st n">通常</span><p>1回3枚。正解すると小役が揃い、<b>レア役</b>なら<b>ボーナス抽選</b>。当選すると数ゲームの前兆を経て、正解でBARが揃いボーナス開始。</p></li>
+        <li><span class="st b">BONUS</span><p>10ゲーム(コイン不要)。正解ごとに<b>7揃い</b>を抽選し、1回でも揃えば<b>RUSH確定</b>。2回目以降の7揃いはRUSHのゲーム数ストック。</p></li>
+        <li><span class="st r">LEXICON RUSH</span><p>20G〜。正解で毎回払い出し。レア役で<b>ゲーム数上乗せ</b>、強チェリー・チャンス目なら特化ゾーンや7揃い(+50G)も。</p></li>
+        <li><span class="st z">SPELL BURST</span><p>上乗せ特化ゾーン(5G〜)。<b>正解するたび必ず上乗せ</b>。難しい問題ほど上乗せ量が大きく、ゲーム数が増えることも。</p></li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>役と出目</h2>
+      <div class="roles" id="roles"></div>
+      <p class="note">有効ラインは中段・上段・下段・斜め2本の5ライン。チェリーは左リールに止まれば成立。</p>
+    </section>
+
+    <section class="panel">
+      <h2>問題の難易度</h2>
+      <table class="diff">
+        <thead><tr><th>難易度</th><th>出題率</th><th>レア役の出やすさ</th></tr></thead>
+        <tbody>
+          <tr><td>Lv.1 基礎</td><td class="n">62%</td><td class="n">×1.0</td></tr>
+          <tr><td>Lv.2 標準</td><td class="n">28%</td><td class="n">×1.9</td></tr>
+          <tr><td>Lv.3 発展</td><td class="n">10%</td><td class="n">×3.2</td></tr>
+        </tbody>
+      </table>
+      <p class="note">出題範囲が「全レベル混合」のときの数値。Lv.3が出たら大チャンス。</p>
     </section>
 
     <section class="panel">
@@ -252,8 +311,8 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
       <div class="stats">
         <div class="stat"><span>正答率</span><b id="stRate">—</b></div>
         <div class="stat"><span>回答数</span><b id="stCount">0</b></div>
-        <div class="stat"><span>最大COMBO</span><b id="stCombo">0</b></div>
-        <div class="stat"><span>最高コイン</span><b id="stBest">100</b></div>
+        <div class="stat"><span>ボーナス</span><b id="stBonus">0</b></div>
+        <div class="stat"><span>RUSH</span><b id="stRush">0</b></div>
       </div>
     </section>
 
@@ -278,19 +337,19 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
     <div class="field">
       <span class="lb">出題形式</span>
       <div class="seg">
-        <label><input type="radio" name="mode" id="modeEn" value="en2ja"><span>英語 → 日本語</span></label>
-        <label><input type="radio" name="mode" id="modeJa" value="ja2en"><span>日本語 → 英語</span></label>
+        <label><input type="radio" name="dir" id="dirEn" value="en2ja"><span>英語 → 日本語</span></label>
+        <label><input type="radio" name="dir" id="dirJa" value="ja2en"><span>日本語 → 英語</span></label>
       </div>
     </div>
     <div class="field">
       <label for="setSel">出題範囲</label>
       <select id="setSel">
-        <option value="lv1">基礎(中学レベル)</option>
-        <option value="lv2">標準(高校レベル)</option>
-        <option value="lv3">発展(大学・TOEICレベル)</option>
-        <option value="all">すべての単語</option>
+        <option value="mix">全レベル混合(おすすめ)</option>
+        <option value="lv1">Lv.1 基礎(中学レベル)だけ</option>
+        <option value="lv2">Lv.2 標準(高校レベル)だけ</option>
+        <option value="lv3">Lv.3 発展(大学・TOEICレベル)だけ</option>
         <option value="weak">苦手な単語だけ</option>
-        <option value="custom">マイ単語帳</option>
+        <option value="custom">マイ単語帳(Lv.2扱い)</option>
       </select>
     </div>
     <div class="row">
@@ -327,7 +386,7 @@ textarea{min-height:120px;resize:vertical;font-size:14px}
 
 /* ===================== 単語データ ===================== */
 const RAW = {
-lv1:`borrow|借りる
+1:`borrow|借りる
 lend|貸す
 forget|忘れる
 remember|覚えている
@@ -367,7 +426,7 @@ reason|理由
 weather|天気
 village|村
 health|健康`,
-lv2:`achieve|達成する
+2:`achieve|達成する
 avoid|避ける
 consider|よく考える
 describe|描写する
@@ -407,7 +466,7 @@ opportunity|機会
 population|人口
 research|研究
 resource|資源`,
-lv3:`abandon|捨てる・断念する
+3:`abandon|捨てる・断念する
 acquire|獲得する
 allocate|割り当てる
 anticipate|予期する
@@ -448,46 +507,101 @@ subsidy|補助金
 warranty|保証
 incentive|奨励金・動機づけ`
 };
-const parse = (txt, sepRe) => txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
-  const m = l.match(sepRe); if (!m) return null;
+const SEP = /[\t,\uFF0C:\uFF1A|]/;
+const parse = (txt, lv) => String(txt || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+  const m = l.match(SEP); if (!m) return null;
   const w = l.slice(0, m.index).trim(), j = l.slice(m.index + m[0].length).trim();
-  return (w && j) ? { w, j } : null;
+  return (w && j) ? { w, j, lv } : null;
 }).filter(Boolean);
-const SETS = {};
-for (const k in RAW) SETS[k] = parse(RAW[k], /\|/);
-SETS.all = [...SETS.lv1, ...SETS.lv2, ...SETS.lv3];
-
-/* ===================== 役・リール ===================== */
-const SYM = {
-  seven:{ html:'<span class="s-seven">7</span>', name:'セブン', mult:30, w:2 },
-  bar:  { html:'<span class="s-bar">BAR</span>', name:'バー', mult:15, w:5 },
-  star: { html:'<span class="s-star">★</span>', name:'スター', mult:10, w:9 },
-  bell: { html:'🔔', name:'ベル', mult:5, w:18 },
-  melon:{ html:'🍉', name:'スイカ', mult:3, w:26 },
-  cherry:{ html:'🍒', name:'チェリー', mult:2, w:40 },
+const LV = { 1: parse(RAW[1], 1), 2: parse(RAW[2], 2), 3: parse(RAW[3], 3) };
+const ALL = [...LV[1], ...LV[2], ...LV[3]];
+const DIFF = {
+  1: { rate:.62, mult:1.0, label:'Lv.1 ★☆☆' },
+  2: { rate:.28, mult:1.9, label:'Lv.2 ★★☆' },
+  3: { rate:.10, mult:3.2, label:'Lv.3 ★★★' },
 };
-const TIERS = ['seven','bar','star','bell','melon','cherry'];
+
+/* ===================== リール・役 ===================== */
+const SYMHTML = {
+  seven:'<span class="s-seven">7</span>', bar:'<span class="s-bar">BAR</span>', replay:'<span class="s-replay">REPLAY</span>',
+  bell:'🔔', cherry:'🍒', suika:'🍉',
+};
 const STRIPS = [
-  ['seven','cherry','melon','bell','star','cherry','bar','melon','bell','cherry','star','melon'],
-  ['cherry','seven','bell','melon','cherry','star','melon','bar','cherry','bell','melon','star'],
-  ['melon','cherry','star','seven','bell','melon','cherry','bar','bell','cherry','star','melon'],
+  ['seven','replay','bell','cherry','suika','replay','bell','bar','replay','bell','cherry','suika','replay','bell','seven','replay','bell','suika','replay','bell','cherry'],
+  ['seven','bell','replay','suika','bell','replay','cherry','bell','replay','bar','bell','replay','suika','bell','replay','seven','bell','replay','cherry','bell','replay'],
+  ['seven','replay','bell','suika','replay','bell','cherry','replay','bell','bar','replay','bell','suika','replay','bell','seven','replay','bell','cherry','replay','bell'],
 ];
+const LINES = [[1,1,1],[0,0,0],[2,2,2],[0,1,2],[2,1,0]];
+const ROLE = {
+  none:   { name:'ハズレ' },
+  replay: { name:'リプレイ', pay:{ normal:3, bonus:8, rush:8, zone:8 } },
+  bell:   { name:'ベル', pay:{ normal:9, bonus:12, rush:10, zone:10 } },
+  wcherry:{ name:'弱チェリー', rare:true, pay:{ normal:4, bonus:12, rush:10, zone:10 } },
+  suika:  { name:'スイカ', rare:true, pay:{ normal:6, bonus:12, rush:10, zone:10 } },
+  scherry:{ name:'強チェリー', rare:true, pay:{ normal:4, bonus:12, rush:10, zone:10 } },
+  chance: { name:'チャンス目', rare:true, pay:{ normal:3, bonus:12, rush:10, zone:10 } },
+  bar:    { name:'BAR揃い', pay:{ normal:0 } },
+  seven:  { name:'赤7揃い', pay:{ normal:0, bonus:30, rush:30, zone:30 } },
+};
+function classify(idx){
+  const g = idx.map((i,r) => { const s = STRIPS[r], n = s.length; return [s[(i-1+n)%n], s[i], s[(i+1)%n]]; });
+  const wins = [];
+  for (const L of LINES){
+    const x = [g[0][L[0]], g[1][L[1]], g[2][L[2]]];
+    if (x[0] === x[1] && x[1] === x[2] && x[0] !== 'cherry') wins.push({ role:x[0], cells:L.map((row,r)=>[r,row]) });
+  }
+  const cr = g[0].indexOf('cherry');
+  const chance = g[0][1] === 'replay' && g[1][1] === 'replay' && g[2][1] === 'bell';
+  const total = wins.length + (cr >= 0 ? 1 : 0) + (chance ? 1 : 0);
+  if (total === 0) return { role:'none', cells:[] };
+  if (total > 1) return { role:'mixed' };
+  if (cr >= 0) return { role: cr === 1 ? 'scherry' : 'wcherry', cells:[[0,cr]] };
+  if (chance) return { role:'chance', cells:[[0,1],[1,1],[2,1]] };
+  return wins[0];
+}
+const PATTERNS = {};
+for (let a=0;a<21;a++) for (let b=0;b<21;b++) for (let c=0;c<21;c++){
+  const k = classify([a,b,c]); if (k.role === 'mixed') continue;
+  (PATTERNS[k.role] = PATTERNS[k.role] || []).push({ idx:[a,b,c], cells:k.cells });
+}
+const pickPattern = role => { const L = PATTERNS[role]; return L[Math.floor(Math.random()*L.length)]; };
+
+/* ===================== 確率テーブル ===================== */
+const BONUS_P = { replay:.002, bell:.002, wcherry:.08, suika:.12, scherry:.3, chance:.5 };   // 通常時:ボーナス当選率
+const SEVEN_P = { bell:.06, wcherry:.3, suika:.35, scherry:.7, chance:1 };                  // ボーナス中:7揃い率
+const UWA = { // RUSH中:上乗せ [当選率, 上乗せG候補]
+  wcherry:[.15,[3,5,5,10]], suika:[.2,[3,5,5,10]],
+  scherry:[.4,[5,10,10,20]], chance:[.7,[10,10,20,30]] };
+const ZONE_P = { wcherry:.01, suika:.02, scherry:.12, chance:.25 };   // RUSH中:特化ゾーン突入率
+const RUSH7_P = { scherry:.05, chance:.1 };                         // RUSH中:7揃い(+50G)
+const ZONE_ADD = { 1:[1,2,3,3], 2:[2,3,5,5], 3:[3,5,10,10] }; // 特化ゾーン:正解ごとの上乗せ
+const BONUS_G = 10, RUSH_G = 20, RUSH_STOCK = 10, ZONE_G = 5, BET = 3;
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+
+function drawRole(lv, mode){
+  const m = DIFF[lv].mult;
+  const w = { replay: mode === 'bonus' ? 0 : 28, bell:50, wcherry:9*m, suika:7*m, scherry:2.4*m, chance:1.1*m };
+  let r = Math.random() * Object.values(w).reduce((a,b)=>a+b,0);
+  for (const k in w){ r -= w[k]; if (r <= 0) return k; }
+  return 'bell';
+}
 
 /* ===================== 保存 ===================== */
-const KEY = 'wordslot.v1';
-const DEF = { coins:100, best:100, combo:0, maxCombo:0, fever:0, answered:0, correct:0,
-  mode:'en2ja', set:'lv1', time:10, sound:true, speak:true, custom:'', words:{} };
+const KEY = 'wordslot.v2';
+const DEF = { coins:150, answered:0, correct:0, bonusCount:0, rushCount:0,
+  dir:'en2ja', set:'mix', time:10, sound:true, speak:true, custom:'', words:{},
+  mode:'normal', pending:false, zencho:0, announced:false, bonusLeft:0, rushFlag:false, stock:0,
+  games:0, zoneLeft:0, zoneTotal:0, cycle:0 };
 let S = { ...DEF };
 try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d) S = { ...DEF, ...d, words: d.words || {} }; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const BET = 10;
 
 /* ===================== DOM ===================== */
 const $ = id => document.getElementById(id);
-const el = { coins:$('coins'), prompt:$('prompt'), sub:$('sub'), lcd:$('lcd'), tag:$('lcdTag'), speak:$('speakBtn'),
-  timer:$('timerBar'), spin:$('spinBtn'), reach:$('reach'), banner:$('banner'), cab:$('cabinet'),
-  combo:$('comboV'), comboM:$('comboM'), fever:$('feverV'), feverM:$('feverM'),
-  hist:$('history'), histEmpty:$('historyEmpty'), weak:$('weak'), weakEmpty:$('weakEmpty') };
+const el = { coins:$('coins'), prompt:$('prompt'), sub:$('sub'), lcd:$('lcd'), tag:$('lcdTag'), state:$('lcdState'), speak:$('speakBtn'),
+  timer:$('timerBar'), spin:$('spinBtn'), reach:$('reach'), reachTxt:$('reachTxt'), banner:$('banner'), cab:$('cabinet'),
+  stV:$('stV'), gV:$('gV'), gM:$('gM'), getV:$('getV'), getM:$('getM'),
+  hist:$('history'), histEmpty:$('historyEmpty'), weak:$('weak'), weakEmpty:$('weakEmpty'), marquee:$('marquee') };
 const choiceBtns = [...document.querySelectorAll('.choice')];
 
 /* ===================== 効果音 ===================== */
@@ -506,11 +620,13 @@ const sfx = {
   stop(){ tone(110,.09,'square',.09); tone(70,.12,'sine',.12); },
   ok(){ tone(988,.1,'triangle',.08); tone(1319,.22,'triangle',.08,.09); },
   ng(){ tone(180,.32,'sawtooth',.06,0,90); },
+  rare(){ tone(1568,.08,'square',.05); tone(2093,.18,'square',.05,.07); },
   reach(){ for (let i=0;i<4;i++) tone(520+i*140,.14,'sawtooth',.05,i*.12,900+i*160); },
-  win(big){ const n = big ? [523,659,784,1047,784,1047,1319,1568] : [784,988,1175,1568];
-    n.forEach((f,i)=>tone(f,.16,'triangle',.07,i*(big?.11:.08))); },
-  coin(){ tone(2093,.05,'square',.025); },
+  fanfare(){ [523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>tone(f,.16,'triangle',.07,i*.11)); },
+  uwa(){ [880,1175,1568,2093].forEach((f,i)=>tone(f,.1,'square',.045,i*.06)); },
+  coin(){ tone(2093,.05,'square',.022); },
   roll(){ tone(1200 + Math.random()*600,.02,'square',.015); },
+  zencho(){ tone(330,.25,'sine',.06,0,262); },
 };
 
 /* ===================== 読み上げ ===================== */
@@ -519,7 +635,8 @@ function speak(word){
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(word); u.lang = 'en-US'; u.rate = .9;
-    const v = speechSynthesis.getVoices().find(v => /^en(-|_)US/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
+    const vs = speechSynthesis.getVoices();
+    const v = vs.find(v => /^en(-|_)US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang));
     if (v) u.voice = v;
     speechSynthesis.speak(u);
   } catch (e) {}
@@ -528,13 +645,14 @@ function speak(word){
 /* ===================== リール ===================== */
 const SPEED = 22; // セル/秒
 const K = 4;      // easeOutBack(c1=1) の初速係数
-const easeOutBack = t => { const c1 = 1, c3 = 2; return 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2); };
+const easeOutBack = t => 1 + 2*Math.pow(t-1,3) + Math.pow(t-1,2);
 class Reel {
   constructor(root, strip){
-    this.root = root; this.strip = strip; this.n = strip.length; this.el = root.querySelector('.strip');
-    this.el.innerHTML = [0,1,2].map(() => strip.map(s => `<div class="cell">${SYM[s].html}</div>`).join('')).join('');
+    this.strip = strip; this.n = strip.length; this.el = root.querySelector('.strip');
+    this.el.innerHTML = [0,1,2].map(() => strip.map(s => `<div class="cell">${SYMHTML[s]}</div>`).join('')).join('');
     this.cells = [...this.el.children];
-    this.pos = Math.floor(Math.random()*this.n); this.speed = 0; this.target = SPEED; this.state = 'idle';
+    this.stopIdx = Math.floor(Math.random()*this.n);
+    this.pos = (this.n - this.stopIdx) % this.n; this.speed = 0; this.target = SPEED; this.state = 'idle';
     this.lastTick = Math.floor(this.pos);
     this.render();
   }
@@ -549,8 +667,7 @@ class Reel {
   stop(idx){
     return new Promise(res => {
       const n = this.n, v = Math.max(this.speed, 2);
-      const minDist = v * .45 / K;
-      const base = this.pos + minDist, r = (n - idx) % n;
+      const base = this.pos + v * .45 / K, r = (n - idx) % n;
       this.goal = base + (((r - base) % n) + n) % n;
       this.resolve = res; this.state = 'approach'; this.stopIdx = idx;
     });
@@ -559,7 +676,7 @@ class Reel {
     if (this.state === 'spin' || this.state === 'approach'){
       this.speed += (this.target - this.speed) * Math.min(1, dt * (this.target < this.speed ? 2.2 : 6));
       if (this.state === 'approach'){
-        const dist = this.goal - this.pos, d = K * dist / this.speed;
+        const d = K * (this.goal - this.pos) / this.speed;
         if (d <= 1.0){ this.state = 'ease'; this.e0 = now; this.p0 = this.pos; this.ed = Math.max(.25, d) * 1000; }
         else this.pos += this.speed * dt;
       } else this.pos += this.speed * dt;
@@ -578,10 +695,8 @@ class Reel {
     if (fl !== this.lastTick){ this.lastTick = fl; if (this.speed > 0 && this.speed < 10) sfx.tick(); }
     this.render();
   }
-  centerCell(){ return this.cells[this.n + this.stopIdx]; }
-  hit(){ this.centerCell().classList.add('hit'); }
+  hitRow(row){ this.cells[this.n + this.stopIdx + row - 1].classList.add('hit'); }
   clearHit(){ this.cells.forEach(c => c.classList.remove('hit')); }
-  indexOf(sym){ const ids = this.strip.map((s,i)=>s===sym?i:-1).filter(i=>i>=0); return ids[Math.floor(Math.random()*ids.length)]; }
 }
 const reels = [...document.querySelectorAll('.reel')].map((r,i) => new Reel(r, STRIPS[i]));
 let last = performance.now();
@@ -594,81 +709,77 @@ requestAnimationFrame(loop);
 window.addEventListener('resize', () => reels.forEach(r => r.render()));
 
 /* ===================== マーキーランプ ===================== */
-const marquee = $('marquee');
-marquee.innerHTML = Array.from({length:16}, () => '<i></i>').join('');
-const lamps = [...marquee.children];
+el.marquee.innerHTML = Array.from({length:16}, () => '<i></i>').join('');
+const lamps = [...el.marquee.children];
 let lampStep = 0;
 setInterval(() => {
   lampStep++;
-  const fever = S.fever > 0 || el.cab.classList.contains('fever');
+  const party = S.mode !== 'normal';
+  el.marquee.classList.toggle('party', party);
   lamps.forEach((l,i) => {
-    const on = fever ? ((i + lampStep) % 3 === 0) : ((i + lampStep) % 4 < 2);
-    l.classList.toggle('on', on);
-    if (fever) l.style.setProperty('--h', (i * 22 + lampStep * 30) % 360);
+    l.classList.toggle('on', party ? ((i + lampStep) % 3 === 0) : ((i + (lampStep>>1)) % 4 < 2));
+    if (party) l.style.setProperty('--h', (i * 22 + lampStep * 30 + (S.mode === 'rush' ? 220 : S.mode === 'zone' ? 300 : 30)) % 360);
   });
-}, S.fever > 0 ? 120 : 260);
+}, 140);
 
 /* ===================== 出題 ===================== */
 const recent = [];
-function pool(){
-  if (S.set === 'custom'){
-    const c = parse(S.custom, /[\t,\uFF0C:\uFF1A|]/);
-    if (c.length >= 4) return c;
-    toast('マイ単語帳が4語未満のため、すべての単語から出題します');
-    return SETS.all;
-  }
-  if (S.set === 'weak'){
-    const all = [...SETS.all, ...parse(S.custom, /[\t,\uFF0C:\uFF1A|]/)];
-    const w = all.filter(x => { const s = S.words[x.w]; return s && s.m > s.h * .5; });
-    if (w.length >= 4) return w;
-    toast('苦手な単語がまだ4語未満です。すべての単語から出題します');
-    return SETS.all;
-  }
-  return SETS[S.set] || SETS.lv1;
+function weakItems(){
+  return [...ALL, ...parse(S.custom, 2)].filter(x => { const s = S.words[x.w]; return s && s.m > s.h * .5; });
+}
+function poolFor(){
+  if (S.set === 'mix'){ const r = Math.random(); return LV[r < DIFF[1].rate ? 1 : r < DIFF[1].rate + DIFF[2].rate ? 2 : 3]; }
+  if (S.set === 'lv1' || S.set === 'lv2' || S.set === 'lv3') return LV[+S.set.slice(2)];
+  if (S.set === 'custom'){ const c = parse(S.custom, 2); if (c.length >= 4) return c; toast('マイ単語帳が4語未満のため、全レベル混合で出題します'); }
+  if (S.set === 'weak'){ const w = weakItems(); if (w.length >= 4) return w; toast('苦手な単語がまだ4語未満です。全レベル混合で出題します'); }
+  return LV[1 + (Math.random() < .38 ? (Math.random() < .26 ? 2 : 1) : 0)];
 }
 const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
 function weightOf(x){ const s = S.words[x.w]; if (!s) return 1.2; return Math.max(.35, 1 + 2.2*s.m - .6*s.h); }
 function pickQuestion(){
-  const P = pool();
+  const P = poolFor();
   let cand = P.filter(x => !recent.includes(x.w));
-  if (cand.length < 1) cand = P;
+  if (!cand.length) cand = P;
   const tot = cand.reduce((a,x)=>a+weightOf(x),0);
   let r = Math.random()*tot, item = cand[0];
   for (const x of cand){ r -= weightOf(x); if (r <= 0){ item = x; break; } }
-  recent.push(item.w); if (recent.length > Math.min(6, P.length - 1)) recent.shift();
-  const en = S.mode === 'en2ja';
-  const key = x => en ? x.j : x.w;
-  const src = P.length >= 4 ? P : SETS.all;
-  const seen = new Set([key(item)]);
-  const ds = [];
+  recent.push(item.w); if (recent.length > 10) recent.shift();
+  const en = S.dir === 'en2ja', key = x => en ? x.j : x.w;
+  const src = P.length >= 4 ? P : ALL;
+  const seen = new Set([key(item)]), ds = [];
   for (const x of shuffle([...src])){ if (ds.length >= 3) break; if (!seen.has(key(x))){ seen.add(key(x)); ds.push(x); } }
   const opts = shuffle([item, ...ds]);
-  return { item, prompt: en ? item.w : item.j, opts: opts.map(key), answer: opts.indexOf(item) };
+  return { item, lv:item.lv, pool:P, prompt: en ? item.w : item.j, opts: opts.map(key), answer: opts.indexOf(item) };
 }
 
-/* ===================== 進行 ===================== */
-let phase = 'idle', Q = null, timerStart = 0, timerRAF = 0, feverRound = false;
-
+/* ===================== 表示 ===================== */
+let phase = 'idle', Q = null, timerRAF = 0;
+const MODE_LABEL = { normal:'通常', bonus:'BONUS', rush:'RUSH', zone:'BURST' };
 function render(){
   el.coins.textContent = S.coins;
-  el.combo.textContent = S.combo;
-  el.comboM.classList.toggle('hot', S.combo >= 3);
-  el.fever.textContent = S.fever;
-  el.feverM.classList.toggle('hot', S.fever > 0);
-  el.cab.classList.toggle('fever', S.fever > 0 || feverRound);
-  const canSpin = phase === 'idle';
-  el.spin.disabled = !canSpin;
-  if (canSpin && S.coins < BET){
-    el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+100枚もらって続ける</small>';
-  } else {
-    el.spin.classList.remove('refill'); el.spin.innerHTML = `SPIN<small>${BET}枚かけて出題</small>`;
-  }
+  el.cab.classList.toggle('st-bonus', S.mode === 'bonus');
+  el.cab.classList.toggle('st-rush', S.mode === 'rush');
+  el.cab.classList.toggle('st-zone', S.mode === 'zone');
+  el.stV.textContent = MODE_LABEL[S.mode];
+  el.state.textContent = { normal:'NORMAL', bonus:'BIG BONUS', rush:'LEXICON RUSH', zone:'SPELL BURST' }[S.mode];
+  el.gV.textContent = S.mode === 'bonus' ? S.bonusLeft : S.mode === 'rush' ? S.games : S.mode === 'zone' ? `${S.zoneLeft}/${S.games}` : '—';
+  el.gM.classList.toggle('hot', S.mode !== 'normal');
+  el.getV.textContent = S.cycle;
+  el.getM.classList.toggle('hot', S.mode !== 'normal');
+  const idle = phase === 'idle';
+  el.spin.disabled = !idle;
+  el.spin.classList.remove('refill');
+  if (S.mode === 'normal'){
+    if (idle && S.coins < BET){ el.spin.classList.add('refill'); el.spin.innerHTML = 'コイン補充<small>+150枚もらって続ける</small>'; }
+    else el.spin.innerHTML = `SPIN<small>${BET}枚かけて出題</small>`;
+  } else if (S.mode === 'bonus') el.spin.innerHTML = `BONUS<small>残り${S.bonusLeft}G ・ コイン不要</small>`;
+  else if (S.mode === 'rush') el.spin.innerHTML = `RUSH<small>残り${S.games}G ・ コイン不要</small>`;
+  else el.spin.innerHTML = `BURST<small>残り${S.zoneLeft}G ・ 正解で必ず上乗せ</small>`;
   $('stRate').textContent = S.answered ? Math.round(S.correct / S.answered * 100) + '%' : '—';
   $('stCount').textContent = S.answered;
-  $('stCombo').textContent = S.maxCombo;
-  $('stBest').textContent = S.best;
+  $('stBonus').textContent = S.bonusCount;
+  $('stRush').textContent = S.rushCount;
 }
-
 function setChoices(opts){
   choiceBtns.forEach((b,i) => {
     b.className = 'choice' + (opts ? '' : ' idle');
@@ -676,42 +787,58 @@ function setChoices(opts){
     b.querySelector('.t').textContent = opts ? opts[i] : '—';
   });
 }
-
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+async function banner(html, cls='', ms=1500){
+  const d = el.banner.firstElementChild;
+  d.className = cls; d.innerHTML = html;
+  el.banner.hidden = false;
+  d.style.animation = 'none'; void d.offsetWidth; d.style.animation = '';
+  await wait(ms);
+  el.banner.hidden = true;
+}
+function flash(){ el.cab.classList.remove('flash'); void el.cab.offsetWidth; el.cab.classList.add('flash'); }
+
+/* ===================== 進行 ===================== */
 async function spin(){
   if (phase !== 'idle') return;
   audio();
-  if (S.coins < BET){ S.coins += 100; save(); render(); sfx.win(false); toast('コインを100枚補充しました'); return; }
+  if (S.mode === 'normal' && S.coins < BET){ S.coins += 150; save(); render(); sfx.uwa(); toast('コインを150枚補充しました'); return; }
   phase = 'rolling';
-  S.coins -= BET;
-  feverRound = S.fever > 0; if (feverRound) S.fever--;
-  save(); render();
-  el.reach.hidden = true; el.banner.hidden = true; el.lcd.dataset.lamp = '';
+  if (S.mode === 'normal') S.coins -= BET;
+  render();
+  el.reach.hidden = true; el.banner.hidden = true;
   el.speak.hidden = true; setChoices(null);
+  // 前兆中・確定後はランプで示唆
+  el.lcd.dataset.lamp = (S.mode === 'normal' && S.pending) ? (S.zencho > 0 ? rnd(['blue','green','red']) : 'rainbow') : '';
   sfx.lever();
   reels.forEach((r,i) => setTimeout(() => r.start(), i*90));
 
   Q = pickQuestion();
-  const P = pool();
-  el.tag.textContent = feverRound ? 'FEVER ×2' : 'QUESTION';
+  el.tag.textContent = DIFF[Q.lv].label;
+  el.tag.className = 'lcd-tag lv' + Q.lv;
   el.sub.textContent = '';
   el.prompt.classList.add('roll');
-  el.prompt.classList.toggle('ja', S.mode === 'ja2en');
+  el.prompt.classList.toggle('ja', S.dir === 'ja2en');
   for (let i = 0; i < 9; i++){
-    const x = P[Math.floor(Math.random()*P.length)];
-    el.prompt.textContent = S.mode === 'en2ja' ? x.w : x.j;
-    sfx.roll();
-    await wait(45 + i*9);
+    const x = rnd(Q.pool);
+    el.prompt.textContent = S.dir === 'en2ja' ? x.w : x.j;
+    sfx.roll(); await wait(45 + i*9);
   }
   el.prompt.classList.remove('roll');
   el.prompt.textContent = Q.prompt;
-  el.sub.textContent = S.mode === 'en2ja' ? '意味を選んでください' : '英単語を選んでください';
-  el.speak.hidden = S.mode !== 'en2ja';
+  let hint = S.dir === 'en2ja' ? '意味を選んでください' : '英単語を選んでください';
+  if (S.mode === 'normal' && S.pending && S.zencho === 0) hint = 'ボーナス確定中!正解でBARを揃えよう';
+  else if (S.mode === 'normal' && S.pending) hint = '…何かが起こりそうな予感';
+  else if (Q.lv === 3) hint = '高難度!正解でレア役のチャンス';
+  el.sub.innerHTML = (Q.lv === 3 || S.pending) ? `<span class="hot">${esc(hint)}</span>` : esc(hint);
+  if (S.mode === 'normal' && S.pending && S.zencho > 0) sfx.zencho();
+  el.speak.hidden = S.dir !== 'en2ja';
   setChoices(Q.opts);
   phase = 'question';
   render();
-  if (S.speak && S.mode === 'en2ja') speak(Q.item.w);
+  if (S.speak && S.dir === 'en2ja') speak(Q.item.w);
   startTimer();
 }
 
@@ -719,11 +846,10 @@ function startTimer(){
   cancelAnimationFrame(timerRAF);
   el.timer.style.transform = 'scaleX(0)';
   if (!+S.time) return;
-  timerStart = performance.now();
-  const lim = S.time * 1000;
+  const t0 = performance.now(), lim = S.time * 1000;
   const step = now => {
     if (phase !== 'question') return;
-    const left = 1 - (now - timerStart) / lim;
+    const left = 1 - (now - t0) / lim;
     el.timer.style.transform = `scaleX(${Math.max(0,left)})`;
     el.timer.classList.toggle('low', left < .3);
     if (left <= 0){ answer(-1); return; }
@@ -732,30 +858,11 @@ function startTimer(){
   timerRAF = requestAnimationFrame(step);
 }
 
-function drawTier(){
-  const boost = 1 + Math.min(S.combo, 12) * .22;
-  const ws = TIERS.map(t => SYM[t].w * (t === 'cherry' || t === 'melon' ? 1 : boost));
-  let r = Math.random() * ws.reduce((a,b)=>a+b,0);
-  for (let i=0;i<TIERS.length;i++){ r -= ws[i]; if (r <= 0) return TIERS[i]; }
-  return 'cherry';
-}
-function lampFor(tier){
-  const r = Math.random();
-  switch (tier){
-    case 'seven': return r < .5 ? 'rainbow' : 'red';
-    case 'bar': return r < .6 ? 'red' : 'green';
-    case 'star': return r < .5 ? 'green' : (r < .8 ? 'red' : 'blue');
-    case 'bell': return r < .55 ? 'blue' : (r < .8 ? 'green' : '');
-    case 'melon': return r < .3 ? 'blue' : '';
-    default: return r < .08 ? 'blue' : '';
-  }
-}
-
 async function answer(i){
   if (phase !== 'question') return;
   phase = 'stopping';
   cancelAnimationFrame(timerRAF);
-  const ok = i === Q.answer, timeout = i === -1;
+  const ok = i === Q.answer, timeout = i === -1, lv = Q.lv, mode = S.mode;
   choiceBtns.forEach((b,k) => {
     b.disabled = true;
     if (k === Q.answer) b.classList.add('correct');
@@ -767,60 +874,97 @@ async function answer(i){
   const ws = S.words[Q.item.w] || (S.words[Q.item.w] = { m:0, h:0 });
   if (ok) ws.h++; else ws.m++;
   S.answered++; if (ok) S.correct++;
-  S.combo = ok ? S.combo + 1 : 0;
-  S.maxCombo = Math.max(S.maxCombo, S.combo);
   addHistory(Q.item, ok);
-
-  const answerText = S.mode === 'en2ja' ? `${Q.item.w} = ${Q.item.j}` : `${Q.item.j} = ${Q.item.w}`;
-  let tier = null;
-  if (ok){
-    sfx.ok();
-    tier = drawTier();
-    el.tag.textContent = '正解!';
-    el.sub.innerHTML = `<span class="ok">○ 正解</span> ・ ${esc(answerText)}`;
-    el.lcd.dataset.lamp = lampFor(tier);
-  } else {
-    sfx.ng();
-    el.tag.textContent = timeout ? 'TIME UP' : 'MISS';
-    el.sub.innerHTML = `<span class="ng">${timeout ? '時間切れ' : '× 不正解'}</span> ・ 正解は ${esc(answerText)}`;
-    if (S.mode === 'ja2en') el.speak.hidden = false;
-  }
-  if (!ok && S.speak) speak(Q.item.w);
-  render();
-
-  // 停止目
-  let idx;
-  if (tier){ idx = reels.map(r => r.indexOf(tier)); }
+  const answerText = S.dir === 'en2ja' ? `${Q.item.w} = ${Q.item.j}` : `${Q.item.j} = ${Q.item.w}`;
+  if (ok){ sfx.ok(); el.sub.innerHTML = `<span class="ok">○ 正解</span> ・ ${esc(answerText)}`; }
   else {
-    do { idx = reels.map(r => Math.floor(Math.random()*r.n)); }
-    while (reels[0].strip[idx[0]] === reels[1].strip[idx[1]]);
+    sfx.ng();
+    el.sub.innerHTML = `<span class="ng">${timeout ? '時間切れ' : '× 不正解'}</span> ・ 正解は ${esc(answerText)}`;
+    if (S.dir === 'ja2en') el.speak.hidden = false;
+    if (S.speak) speak(Q.item.w);
   }
-  const isReach = tier && ['seven','bar','star'].includes(tier);
 
-  await wait(ok ? 380 : 200);
-  await reels[0].stop(idx[0]);
+  /* ---- 内部抽選 ---- */
+  let role = 'none';
+  const events = []; // 停止後の演出
+  if (mode === 'normal'){
+    if (S.pending && S.zencho === 0 && S.announced){
+      if (ok){ role = 'bar'; events.push({ t:'bonusStart' }); }
+    } else if (ok){
+      role = drawRole(lv, mode);
+      if (!S.pending && Math.random() < (BONUS_P[role] || 0)){
+        S.pending = true; S.announced = false;
+        S.zencho = ROLE[role].rare ? rnd([0,0,1,2]) : rnd([1,2,3]);
+      }
+    }
+    if (S.pending && !S.announced){
+      if (S.zencho === 0) events.push({ t:'announce' });
+      else S.zencho--;
+    }
+  } else if (mode === 'bonus'){
+    S.bonusLeft--;
+    if (ok){
+      role = drawRole(lv, mode);
+      if (Math.random() < (SEVEN_P[role] || 0)){ role = 'seven'; events.push({ t:'bonus7' }); }
+    }
+    if (S.bonusLeft <= 0) events.push({ t:'bonusEnd' });
+  } else if (mode === 'rush'){
+    S.games--;
+    if (ok){
+      role = drawRole(lv, mode);
+      if (RUSH7_P[role] && Math.random() < RUSH7_P[role]){ events.push({ t:'uwa', g:50, seven:true }); role = 'seven'; }
+      else {
+        const u = UWA[role];
+        if (u && Math.random() < u[0]) events.push({ t:'uwa', g:rnd(u[1]) });
+        if (ZONE_P[role] && Math.random() < ZONE_P[role]) events.push({ t:'zoneStart' });
+      }
+    }
+    if (S.games <= 0 && !events.some(e => e.t === 'uwa' || e.t === 'zoneStart')) events.push({ t:'rushEnd' });
+  } else if (mode === 'zone'){
+    S.zoneLeft--;
+    if (ok){
+      role = drawRole(lv, mode);
+      let g = rnd(ZONE_ADD[lv]) * (ROLE[role].rare ? 2 : 1);
+      events.push({ t:'uwa', g });
+      if (Math.random() < (lv === 3 ? .3 : lv === 2 ? .18 : .1)) events.push({ t:'zoneExtend' });
+    }
+    if (S.zoneLeft <= 0 && !events.some(e => e.t === 'zoneExtend')) events.push({ t:'zoneEnd' });
+  }
+
+  // 予告ランプ
+  if (ok){
+    const lampMap = { seven:'rainbow', bar:'rainbow', chance:'red', scherry:'red', suika:'green', wcherry:'blue' };
+    if (lampMap[role] && Math.random() < .8) el.lcd.dataset.lamp = lampMap[role];
+  }
+  save();
+
+  /* ---- リール停止 ---- */
+  const pat = pickPattern(role);
+  const big = role === 'seven' || role === 'bar';
+  await wait(ok ? 360 : 200);
+  await reels[0].stop(pat.idx[0]);
   await wait(110);
-  await reels[1].stop(idx[1]);
-  if (isReach){
+  await reels[1].stop(pat.idx[1]);
+  if (big){
+    el.reachTxt.textContent = role === 'seven' ? '7 リーチ!' : 'BAR リーチ!';
     el.reach.hidden = false; sfx.reach();
-    reels[2].slow(tier === 'seven' ? 3.2 : 4.5);
-    await wait(tier === 'seven' ? 2100 : 1500);
+    reels[2].slow(role === 'seven' ? 3.2 : 4.2);
+    await wait(role === 'seven' ? 1900 : 1400);
   } else await wait(110);
-  await reels[2].stop(idx[2]);
+  await reels[2].stop(pat.idx[2]);
   el.reach.hidden = true;
+  for (const [r,row] of pat.cells) reels[r].hitRow(row);
 
-  if (tier){
-    reels.forEach(r => r.hit());
-    const mult = SYM[tier].mult * (feverRound ? 2 : 1);
-    const pay = BET * mult;
-    if (tier === 'seven'){ S.fever += 5; }
-    showWin(tier, pay);
-    await countUp(pay);
-  } else {
-    el.prompt.textContent = Q.prompt;
-  }
-  S.best = Math.max(S.best, S.coins);
-  feverRound = false;
+  /* ---- 払い出し ---- */
+  if (role !== 'none'){
+    if (ROLE[role].rare) sfx.rare();
+    el.tag.textContent = ROLE[role].name;
+    const pay = (ROLE[role].pay && ROLE[role].pay[mode]) || 0;
+    if (pay){ await countUp(pay); if (mode !== 'normal') S.cycle += pay; }
+  } else if (!ok) el.tag.textContent = timeout ? 'TIME UP' : 'MISS';
+
+  /* ---- 演出 ---- */
+  for (const e of events) await runEvent(e);
   save();
   renderWeak();
   phase = 'idle';
@@ -828,39 +972,79 @@ async function answer(i){
   el.spin.focus({ preventScroll:true });
 }
 
-function showWin(tier, pay){
-  const big = ['seven','bar','star'].includes(tier);
-  sfx.win(big);
-  el.tag.textContent = `${SYM[tier].name}揃い`;
-  if (big){
-    const d = el.banner.firstElementChild;
-    d.innerHTML = tier === 'seven' ? `BIG BONUS<small>+${pay}枚 ・ FEVER 5回</small>` : `${tier === 'bar' ? 'BAR BONUS' : 'STAR WIN'}<small>+${pay}枚</small>`;
-    el.banner.hidden = false;
-    el.cab.classList.remove('flash'); void el.cab.offsetWidth; el.cab.classList.add('flash');
-    burst(tier === 'seven' ? 140 : 70);
-    setTimeout(() => { el.banner.hidden = true; }, 2200);
+async function runEvent(e){
+  switch (e.t){
+    case 'announce':
+      S.announced = true; flash(); sfx.fanfare(); el.lcd.dataset.lamp = 'rainbow';
+      await banner('BONUS確定!<small>次に正解するとBARが揃います</small>', '', 1900);
+      break;
+    case 'bonusStart':
+      S.pending = false; S.announced = false; S.zencho = 0;
+      S.mode = 'bonus'; S.bonusLeft = BONUS_G; S.rushFlag = false; S.stock = 0; S.cycle = 0; S.bonusCount++;
+      flash(); sfx.fanfare(); burst(90); render();
+      await banner(`BIG BONUS<small>${BONUS_G}G ・ 7を揃えればRUSH確定</small>`, '', 2000);
+      break;
+    case 'bonus7':
+      flash(); sfx.fanfare(); burst(110);
+      if (!S.rushFlag){ S.rushFlag = true; S.stock = RUSH_G; await banner(`RUSH確定!<small>LEXICON RUSH ${RUSH_G}G 獲得</small>`, 'rush', 2000); }
+      else { S.stock += RUSH_STOCK; await banner(`+${RUSH_STOCK}G<small>RUSHストック 合計${S.stock}G</small>`, 'rush', 1600); }
+      break;
+    case 'bonusEnd':
+      if (S.rushFlag){
+        S.mode = 'rush'; S.games = S.stock; S.rushCount++; render(); sfx.uwa();
+        await banner(`LEXICON RUSH<small>${S.games}G スタート</small>`, 'rush', 2000);
+      } else {
+        S.mode = 'normal'; render();
+        await banner(`BONUS終了<small>獲得 ${S.cycle}枚</small>`, 'plain', 1700);
+      }
+      break;
+    case 'uwa':
+      S.games += e.g; if (S.mode === 'zone') S.zoneTotal += e.g;
+      sfx.uwa(); if (e.g >= 30 || e.seven){ flash(); burst(e.g >= 50 ? 100 : 50); }
+      render();
+      await banner(`${e.seven ? '7揃い!<br>' : ''}+${e.g}G<small>残り ${S.games}G</small>`, S.mode === 'zone' ? 'zone' : 'rush', e.g >= 30 ? 1500 : 1100);
+      break;
+    case 'zoneStart':
+      S.mode = 'zone'; S.zoneLeft = ZONE_G; S.zoneTotal = 0; flash(); sfx.fanfare(); render();
+      await banner(`SPELL BURST<small>${ZONE_G}G ・ 正解するたび上乗せ</small>`, 'zone', 2000);
+      break;
+    case 'zoneExtend':
+      S.zoneLeft++; sfx.rare(); render();
+      await banner('BURST +1G<small>ゾーン継続!</small>', 'zone', 1000);
+      break;
+    case 'zoneEnd':
+      S.mode = 'rush'; render();
+      await banner(`BURST終了<small>合計 +${S.zoneTotal}G ・ 残り ${S.games}G</small>`, 'rush', 1800);
+      if (S.games <= 0) await runEvent({ t:'rushEnd' });
+      break;
+    case 'rushEnd':
+      S.mode = 'normal'; S.games = 0; render();
+      await banner(`RUSH終了<small>今回の獲得 ${S.cycle}枚</small>`, 'plain', 2200);
+      break;
   }
+  // RUSH中のゲーム数切れ(上乗せと同時の場合は上乗せ後に判定)
+  if (S.mode === 'rush' && S.games <= 0 && e.t === 'uwa') await runEvent({ t:'rushEnd' });
 }
+
 async function countUp(pay){
-  const steps = Math.min(30, pay / BET * 2), per = pay / steps;
+  const steps = Math.min(15, pay);
   let got = 0;
   for (let i = 0; i < steps; i++){
-    const add = Math.round(per * (i+1)) - got; got += add; S.coins += add;
+    const add = Math.round(pay * (i+1) / steps) - got; got += add; S.coins += add;
     el.coins.textContent = S.coins; sfx.coin();
-    await wait(28);
+    await wait(30);
   }
 }
 
 /* ===================== 履歴・苦手 ===================== */
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const history = [];
 function addHistory(item, ok){
   history.unshift({ item, ok }); if (history.length > 8) history.pop();
-  el.hist.innerHTML = history.map((h,i) => `<li><span class="mk ${h.ok?'ok':'ng'}">${h.ok?'○':'×'}</span><span class="w"><b>${esc(h.item.w)}</b><span>${esc(h.item.j)}</span></span><button class="mini" type="button" data-say="${esc(h.item.w)}">発音</button></li>`).join('');
+  el.hist.innerHTML = history.map(h => `<li><span class="mk ${h.ok?'ok':'ng'}">${h.ok?'○':'×'}</span><span class="w"><b>${esc(h.item.w)}</b><span>${esc(h.item.j)}</span><i>Lv.${h.item.lv}</i></span><button class="mini" type="button" data-say="${esc(h.item.w)}">発音</button></li>`).join('');
   el.histEmpty.hidden = history.length > 0;
 }
 function renderWeak(){
-  const all = new Map([...SETS.all, ...parse(S.custom, /[\t,\uFF0C:\uFF1A|]/)].map(x => [x.w, x]));
+  const all = new Map([...ALL, ...parse(S.custom, 2)].map(x => [x.w, x]));
   const list = Object.entries(S.words).filter(([w,s]) => s.m > 0 && all.has(w))
     .sort((a,b) => (b[1].m - b[1].h*.5) - (a[1].m - a[1].h*.5)).slice(0, 8);
   el.weak.innerHTML = list.map(([w,s]) => `<li><span class="mk ng">×</span><span class="w"><b>${esc(w)}</b><span>${esc(all.get(w).j)}</span></span><span><span class="cnt">${s.m}回</span><button class="mini" type="button" data-say="${esc(w)}">発音</button></span></li>`).join('');
@@ -868,8 +1052,18 @@ function renderWeak(){
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) speak(b.dataset.say); });
 
-/* ===================== 配当表 ===================== */
-$('paytable').innerHTML = TIERS.map(t => `<div class="sy">${[0,1,2].map(()=>`<span class="cell">${SYM[t].html}</span>`).join('')}</div><span class="nm">${SYM[t].name}</span><b>×${SYM[t].mult}<small style="color:var(--muted)"> (${BET*SYM[t].mult}枚)</small></b>`).join('');
+/* ===================== 役一覧 ===================== */
+const ex = a => `<span class="ex">${a.map(s => `<span>${s ? SYMHTML[s] : ''}</span>`).join('')}</span>`;
+$('roles').innerHTML = [
+  [ex(['replay','replay','replay']), 'リプレイ', '3枚戻り', ''],
+  [ex(['bell','bell','bell']), 'ベル', '9枚', ''],
+  [ex(['cherry','','']), '弱チェリー', '左リール上段・下段にチェリー', 'ボーナス8%'],
+  [ex(['suika','suika','suika']), 'スイカ', 'いずれかのラインに揃う', 'ボーナス12%'],
+  [ex(['cherry','','']), '強チェリー', '左リール中段にチェリー', 'ボーナス30%'],
+  [ex(['replay','replay','bell']), 'チャンス目', '中段にリプレイ・リプレイ・ベル', 'ボーナス50%'],
+  [ex(['bar','bar','bar']), 'BAR揃い', 'ボーナス開始', ''],
+  [ex(['seven','seven','seven']), '赤7揃い', 'ボーナス中ならRUSH確定', 'RUSH'],
+].map(([e,n,d,p]) => `${e}<span class="nm">${n}<small>${d}</small></span><span class="exp">${p}</span>`).join('');
 
 /* ===================== 演出:コイン吹雪 ===================== */
 const fx = $('fx'), cx = fx.getContext('2d');
@@ -880,7 +1074,7 @@ sizeFx(); addEventListener('resize', sizeFx);
 function burst(n){
   if (reduce) return;
   const r = el.cab.getBoundingClientRect();
-  for (let i=0;i<n;i++) parts.push({ x:r.left + r.width/2, y:r.top + r.height*.45, vx:(Math.random()-.5)*14, vy:-Math.random()*15-4, r:5+Math.random()*6, a:Math.random()*6, va:(Math.random()-.5)*.4, life:1 });
+  for (let i=0;i<n;i++) parts.push({ x:r.left + r.width/2, y:r.top + r.height*.45, vx:(Math.random()-.5)*14, vy:-Math.random()*15-4, r:5+Math.random()*6, a:Math.random()*6, va:(Math.random()-.5)*.4 });
   if (!fxOn){ fxOn = true; requestAnimationFrame(fxLoop); }
 }
 function fxLoop(){
@@ -901,8 +1095,9 @@ function toast(msg){ const t = $('toast'); t.textContent = msg; t.hidden = false
 
 /* ===================== 設定 ===================== */
 const ov = $('settings');
+let resetArmed = false;
 function openSettings(){
-  $('modeEn').checked = S.mode === 'en2ja'; $('modeJa').checked = S.mode === 'ja2en';
+  $('dirEn').checked = S.dir === 'en2ja'; $('dirJa').checked = S.dir === 'ja2en';
   $('setSel').value = S.set; $('timeSel').value = String(S.time);
   $('soundChk').checked = S.sound; $('speakChk').checked = S.speak;
   $('customTxt').value = S.custom;
@@ -910,17 +1105,16 @@ function openSettings(){
   ov.hidden = false; $('closeSettings').focus();
 }
 function closeSettings(){
-  S.mode = $('modeJa').checked ? 'ja2en' : 'en2ja';
+  S.dir = $('dirJa').checked ? 'ja2en' : 'en2ja';
   S.set = $('setSel').value; S.time = +$('timeSel').value;
   S.sound = $('soundChk').checked; S.speak = $('speakChk').checked;
   S.custom = $('customTxt').value;
-  if (S.set === 'custom' && parse(S.custom, /[\t,\uFF0C:\uFF1A|]/).length < 4) toast('マイ単語帳は4語以上登録してください');
+  if (S.set === 'custom' && parse(S.custom, 2).length < 4) toast('マイ単語帳は4語以上登録してください');
   save(); renderWeak(); render(); ov.hidden = true;
 }
-let resetArmed = false;
 $('resetBtn').addEventListener('click', () => {
   if (!resetArmed){ resetArmed = true; $('resetBtn').classList.add('armed'); $('resetBtn').textContent = 'もう一度押すとリセット'; return; }
-  const keep = { mode:S.mode, set:S.set, time:S.time, sound:S.sound, speak:S.speak, custom:S.custom };
+  const keep = { dir:S.dir, set:S.set, time:S.time, sound:S.sound, speak:S.speak, custom:S.custom };
   S = { ...DEF, ...keep, words:{} }; history.length = 0; el.hist.innerHTML = ''; el.histEmpty.hidden = false;
   save(); renderWeak(); render(); ov.hidden = true; toast('成績とコインをリセットしました');
 });
@@ -940,6 +1134,9 @@ document.addEventListener('keydown', e => {
   else if (/^[1-4]$/.test(e.key)) answer(+e.key - 1);
   else if ((e.key === 's' || e.key === 'S') && Q) speak(Q.item.w);
 });
+
+// テスト用フック
+window.__slot = { Q: () => Q, S: () => S, setS: o => { Object.assign(S, o); render(); }, PATTERNS, classify };
 
 renderWeak(); render();
 })();
